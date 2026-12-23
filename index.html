@@ -56,6 +56,15 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 #chain svg{display:block;flex:none}
 #board.wrap{overflow:auto;max-height:26vh}
 #board.wrap #chain{flex-wrap:wrap;justify-content:center}
+#chain .last svg{box-shadow:0 0 0 3px var(--gold);border-radius:6px}
+#chain .last.opp svg{box-shadow:0 0 0 3px #ff8a65}
+#recent{flex:none;margin-top:3px;font-size:12.5px;white-space:nowrap;overflow-x:auto;scrollbar-width:none;color:var(--muted)}
+#recent::-webkit-scrollbar{display:none}
+#recent .ev{display:inline-block;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.25)}
+#recent .ev.opp{color:#ffb199}
+#recent .ev.new{font-weight:800;color:#222;background:#ff8a65}
+#recent .ev.me.new{background:var(--gold)}
+#recent .arr{margin:0 3px}
 #prompt{flex:none;margin-top:4px;padding:5px 8px;border-radius:10px;background:rgba(0,0,0,.28);font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #prompt b{color:var(--gold);font-size:15.5px}
 #prompt .m{color:var(--muted);font-size:12px}
@@ -145,6 +154,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
   </div>
   <div id="info"><span id="oppLbl"></span><span id="bone"></span><span id="voids"></span><span id="ends"></span></div>
   <div id="board"><div id="chain"></div></div>
+  <div id="recent"></div>
   <div id="prompt"></div>
   <div id="chosen" class="strip" style="display:none"></div>
   <div id="panel"></div>
@@ -805,9 +815,23 @@ function draw() {
   const H = window.innerHeight, big = H > 640;
   const board = $('#board'); board.classList.toggle('wrap', big);
   const n = g.chain.length, tw = big ? (n > 20 ? 40 : n > 12 ? 48 : 56) : 42;
-  $('#chain').innerHTML = n ? g.chain.map(([a, b]) => a === b ? tileSVG(a, b, true, tw / 2) : tileSVG(a, b, false, tw)).join('') : `<span class="sub" style="padding:0 6px">mesa vazia</span>`;
+  const lp = [...g.log].reverse().find(e => e.k === 'play');
+  const lastIdx = !lp ? -1 : (lp.side === 0 ? 0 : n - 1);
+  $('#chain').innerHTML = n ? g.chain.map(([a, b], i) => { const sv = a === b ? tileSVG(a, b, true, tw / 2) : tileSVG(a, b, false, tw); return i === lastIdx ? `<span class="last ${lp.who}">${sv}</span>` : sv; }).join('') : `<span class="sub" style="padding:0 6px">mesa vazia</span>`;
+  // o que aconteceu desde a sua última jogada
+  const rc = $('#recent'); rc.innerHTML = '';
+  if (g.phase !== 'setup' && g.log.length > 1) {
+    let i = g.log.length - 1; const ev = [];
+    while (i >= 0 && ev.length < 6) { const e = g.log[i]; if (e.k === 'start') break; ev.unshift(e); if (e.who === 'me' && e.k === 'play' && ev.length > 1) break; i--; }
+    rc.innerHTML = ev.map((e, j) => {
+      const who = e.who === 'me' ? 'Você' : 'Ele';
+      const t = e.k === 'play' ? who + ' ' + nm(e.t) : e.k === 'pass' ? who + ' passou' : who + ' comprou' + (e.who === 'opp' && e.n > 1 ? ' ' + e.n : '');
+      return `<span class="ev ${e.who}${j === ev.length - 1 ? ' new' : ''}">${t}</span>`;
+    }).join('<span class="arr">›</span>');
+  }
+  rc.style.display = rc.innerHTML ? '' : 'none';
+  rc.scrollLeft = rc.scrollWidth; // a mais nova sempre à vista
   if (!big && n) { // mostra a ponta onde caiu a última pedra
-    const lp = [...g.log].reverse().find(e => e.k === 'play');
     board.scrollLeft = lp && lp.side === 0 && g.chain.length > 1 ? 0 : board.scrollWidth;
   }
   board.style.display = g.phase === 'setup' ? 'none' : '';
@@ -922,6 +946,8 @@ function drawState(best, U) {
   }
   // --- vez do adversário: só as pedras possíveis, 1 toque ---
   if (g.turn === 'opp') {
+    const lastE = g.log[g.log.length - 1];
+    const again = lastE && lastE.k === 'pass' && lastE.who === 'me';
     const drew = g.pend >= 0 ? 'Ele comprou · ' : '';
     const items = [];
     const cand = D.ids(U).filter(t => D.fits(t, g.L, g.R));
@@ -937,7 +963,7 @@ function drawState(best, U) {
         items.push({ t, a: disp[0], b: disp[1], label: op.length > 1 ? (o.side === 0 ? '◀ ' + g.L : g.R + ' ▶') : (lastProb && p(t) >= 0.5 ? Math.round(p(t) * 100) + '%' : ''), on: () => act([{ type: 'play', who: 'opp', t, side: o.side }]) });
       }
     }
-    pr.innerHTML = `${drew}<b>Toque na pedra que ele jogou</b>`;
+    pr.innerHTML = again ? `<b>Ele joga de novo</b> · você passou · toque na pedra dele` : `${drew}<b>Toque na pedra que ele jogou</b>`;
     ac.append(abtn('Passou', () => act([{ type: 'pass', who: 'opp' }])));
     if (M.draw && g.boneCount > 0) ac.append(abtn('Comprou +1', () => act([{ type: 'draw', who: 'opp', n: 1 }], true)));
     fillPanel(items, false, { labels: true, maxW: 96, empty: 'Nenhuma pedra possível encaixa: ele passou ou comprou.' });
@@ -961,7 +987,9 @@ function drawState(best, U) {
   if (analyzing || !analysis) pr.innerHTML = `<span class="spin"></span>Calculando a melhor jogada…`;
   else if (best) {
     const how = analysis.exact ? 'exato' : analysis.samples ? analysis.samples + ' simulações' : '';
-    pr.innerHTML = `Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${analysis.fromMemory ? ' · memória' : ''}</span>`;
+    const le = [...g.log].reverse().find(e => e.who === 'opp');
+    const his = le ? (le.k === 'play' ? `Ele: ${nm(le.t)} · ` : le.k === 'pass' ? 'Ele passou · ' : '') : '';
+    pr.innerHTML = `${his}Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${analysis.fromMemory ? ' · memória' : ''}</span>`;
   }
   const winOf = {}; if (analysis && analysis.moves) for (const m of analysis.moves) if (!(m.tile in winOf)) winOf[m.tile] = m;
   const items = mine.map(t => {
@@ -1019,7 +1047,25 @@ function act(acts, quiet) {
   after(r.msgs, quiet);
   return true;
 }
+// Faz sozinho o que não tem escolha: passar quando ninguém pode jogar nem comprar,
+// e (no 14, em que o app sabe as pedras dele) jogar a única pedra possível dele.
+function autoSteps(msgs) {
+  for (let i = 0; i < 12 && g.phase === 'play'; i++) {
+    const M = MODES[g.mode], canDraw = M.draw && g.boneCount > 0;
+    if (g.turn === 'me') {
+      if (D.canPlay(g, g.my) || canDraw) return;
+      A.pass(g, 'me'); g.log[g.log.length - 1].auto = true; msgs.push('Você passou (sem pedra)');
+    } else {
+      const U = D.unknownOf(g), mv = D.genMoves(U, g.L, g.R);
+      if (!mv.length && !canDraw) { A.pass(g, 'opp'); g.log[g.log.length - 1].auto = true; msgs.push('Ele passou (sem pedra)'); continue; }
+      const knowsAll = g.boneCount === 0 && D.pc(U) === g.oppCount;
+      if (knowsAll && mv.length === 1) { A.play(g, 'opp', mv[0] >> 1, mv[0] & 1, { auto: true }); msgs.push('Ele jogou ' + nm(mv[0] >> 1) + ' (única possível)'); continue; }
+      return;
+    }
+  }
+}
 function after(msgs, quiet) {
+  const before = msgs.length; autoSteps(msgs); if (msgs.length > before) { quiet = false; persist(); }
   if (msgs.length && !quiet) toast(msgs.slice(0, 3).join(' · ') + (msgs.length > 3 ? ` (+${msgs.length - 3})` : ''));
   analysis = null; render(); requestAnalysis();
   if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}

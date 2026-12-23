@@ -27,7 +27,9 @@ const check = (c, m) => { if (!c) { console.log('FALHOU:', m); process.exitCode 
       await p.click(`#actions button >> text=${deal.my.length % 2 ? 'Eu começo' : 'Ele começa'}`);
       let op = new Set(deal.op), bone = deal.bone.slice(), taps = 0, followed = 0, guard = 0, shot2 = false, shot3 = false;
       while (guard++ < 120) {
-        const st = await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('dom.games'))[localStorage.getItem('dom.last').replace(/"/g, '')]; return { phase: g.phase, turn: g.turn, L: g.L, R: g.R, my: g.my }; });
+        await p.waitForTimeout(60);
+        const st = await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('dom.games'))[localStorage.getItem('dom.last').replace(/"/g, '')]; return { phase: g.phase, turn: g.turn, L: g.L, R: g.R, my: g.my, table: g.table, opp: g.oppCount }; });
+        for (const t of [...op]) if (st.table & (1 << t)) op.delete(t); // o app jogou sozinho a única pedra possível dele
         if (st.phase !== 'play') break;
         if (process.env.DBG) console.log(tag, mode, st.turn, st.L, st.R, (await p.textContent('#prompt')).slice(0, 60), '| acts:', await p.textContent('#actions'));
         if (st.turn === 'me') {
@@ -41,11 +43,11 @@ const check = (c, m) => { if (!c) { console.log('FALHOU:', m); process.exitCode 
           // robô: joga a primeira pedra real que encaixa; senão compra/passa
           const fit = [...op].find(t => st.L < 0 || [st.L, st.R].some(n => Domino.TILES[t].includes(n)));
           if (fit == null) {
-            if (bone.length && (mode === 'p7' || mode === 'p3')) { await p.waitForFunction(() => /ele jogou/.test(document.querySelector('#prompt').textContent)); op.add(bone.shift()); await p.click('#actions button:has-text("Comprou")'); }
-            else { await p.waitForFunction(() => /ele jogou/.test(document.querySelector('#prompt').textContent)); await p.click('#actions button:has-text("Passou")'); }
+            if (bone.length && (mode === 'p7' || mode === 'p3')) { await p.waitForFunction(() => /ele jogou|pedra dele/.test(document.querySelector('#prompt').textContent)); op.add(bone.shift()); await p.click('#actions button:has-text("Comprou")'); }
+            else { await p.waitForFunction(() => /ele jogou|pedra dele/.test(document.querySelector('#prompt').textContent)); await p.click('#actions button:has-text("Passou")'); }
             continue;
           }
-          await p.waitForFunction(() => /ele jogou/.test(document.querySelector('#prompt').textContent)); await p.waitForTimeout(40);
+          await p.waitForFunction(() => /ele jogou|pedra dele/.test(document.querySelector('#prompt').textContent)); await p.waitForTimeout(40);
           op.delete(fit);
           if (shots && mode === 'p7' && !shot3) { shot3 = true; await p.screenshot({ path: `${shots}/${tag}_3_vezdele.png` }); }
           // acha o botão: pedra mostrada virada para a ponta; tenta as duas orientações
