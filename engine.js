@@ -224,7 +224,7 @@ function analyze(inp, opts) {
   opts = opts || {};
   const t0 = Date.now(), timeMs = opts.timeMs || 600, deadline = t0 + timeMs;
   const rnd = rngFrom(opts.seed);
-  const moves = genMoves(inp.my, inp.L, inp.R);
+  const moves = genMoves(inp.my, inp.L, inp.R).filter(mv => !inp.only || (inp.only >>> (mv >> 1)) & 1);
   const res = { moves: [], samples: 0, exact: false, oppProb: new Array(28).fill(0), ms: 0, action: null };
   if (!moves.length) { res.action = inp.draw && inp.boneCount > 0 ? 'draw' : 'pass'; res.ms = Date.now() - t0; return res; }
   const U = ids(inp.unknown);
@@ -260,9 +260,20 @@ function analyze(inp, opts) {
 }
 
 // ---------- partida (o que o app sabe) ----------
-function newGame(mode) {
+// Regra de saída "maior carroça": quem tem a maior carroça começa, jogando ela.
+const DOUBLES = [0, 1, 2, 3, 4, 5, 6].map(n => ID[n][n]);
+function maxDouble(m) { for (let n = 6; n >= 0; n--) if (m & bit(ID[n][n])) return n; return -1; }
+function doublesAbove(n) { let m = 0; for (let k = n + 1; k <= 6; k++) m |= bit(ID[k][k]); return m; }
+// pedras com que cada um pode sair (mesa vazia)
+function openingMask(g, who) {
+  if (!g.startDouble || g.L >= 0) return ALL;
+  const md = maxDouble(g.my);
+  if (who === 'me') return md >= 0 ? bit(ID[md][md]) : ALL;
+  return md >= 0 ? doublesAbove(md) : ALL; // ele só sai antes de mim se tiver carroça maior
+}
+function newGame(mode, startDouble) {
   const M = MODES[mode];
-  return { v: 1, mode, phase: 'setup', my: 0, myInit: 0, table: 0, chain: [], L: -1, R: -1,
+  return { v: 1, mode, startDouble: !!startDouble, phase: 'setup', my: 0, myInit: 0, table: 0, chain: [], L: -1, R: -1,
     oppCount: M.hand, boneCount: M.draw ? 28 - 2 * M.hand : 0, turn: null, starter: null,
     passes: 0, events: [], pend: -1, log: [], result: null, started: Date.now() };
 }
@@ -324,6 +335,11 @@ const A = {
       if (g.oppCount <= 0) return { err: 'O adversário não tem pedras' };
     }
     if (!fits(t, g.L, g.R)) return { err: 'A ' + name(t) + ' não encaixa (pontas ' + g.L + ' e ' + g.R + ')' };
+    if (g.L < 0 && !(openingMask(g, who) & bit(t))) {
+      const md = maxDouble(g.my);
+      return { err: who === 'me' ? 'Pela regra, você sai com a sua maior carroça (' + md + '-' + md + ')' : 'Pela regra, ele sai com uma carroça maior que a sua ' + md + '-' + md };
+    }
+    const opening = g.L < 0;
     const opts = sideOptions(g, t);
     let o = opts[0];
     if (opts.length > 1) {
@@ -347,6 +363,11 @@ const A = {
       }
     }
     g.passes = 0;
+    // saiu com a maior carroça d: o outro não tinha carroça maior (o adversário, até comprar)
+    if (opening && g.startDouble) {
+      const dm = isDouble(t) ? doublesAbove(TILES[t][0]) : DOUBLES.reduce((m, x) => m | bit(x), 0); // saiu sem carroça: ninguém tinha
+      if (dm) g.events.push({ m: dm, d: 0 });
+    }
     g.log.push(Object.assign({ k: 'play', who, t, side: o.side, L: g.L, R: g.R }, extra || {}));
     g.turn = who === 'me' ? 'opp' : 'me';
     checkEnd(g);
@@ -397,7 +418,8 @@ const A = {
   },
 };
 function engineInput(g) {
-  return { draw: MODES[g.mode].draw, my: g.my, unknown: unknownOf(g), oppCount: g.oppCount, boneCount: g.boneCount, L: g.L, R: g.R, events: g.events.map(e => ({ m: e.m, d: e.d })) };
+  const only = g.L < 0 ? openingMask(g, 'me') : ALL;
+  return { draw: MODES[g.mode].draw, my: g.my, unknown: unknownOf(g), oppCount: g.oppCount, boneCount: g.boneCount, L: g.L, R: g.R, events: g.events.map(e => ({ m: e.m, d: e.d })), only: only === ALL ? 0 : only };
 }
 // números que o adversário com certeza não tem agora (restrições sem pedras compradas depois)
 function voids(g) { const s = new Set(); for (const e of g.events) if (e.d === 0) for (let n = 0; n < 7; n++) if ((e.m & NUM[n]) === NUM[n]) s.add(n); return [...s].sort(); }
@@ -492,6 +514,6 @@ function parseSpeech(text) {
 }
 
 G.Domino = { TILES, ID, PIPS, NUM, ALL, MODES, pc, ids, pipsOf, other, has, fits, isDouble, name, genMoves, applyEnds,
-  Solver, sampleWorld, analyze, newGame, clone, unknownOf, canPlay, sideOptions, A, engineInput, voids, parseSpeech, norm };
+  Solver, sampleWorld, analyze, newGame, maxDouble, doublesAbove, openingMask, clone, unknownOf, canPlay, sideOptions, A, engineInput, voids, parseSpeech, norm };
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);
 if (typeof module !== 'undefined') module.exports = (typeof self !== 'undefined' ? self : globalThis).Domino;

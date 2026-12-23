@@ -40,4 +40,20 @@ const mine = [[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,1],[1,2],[1,3],[1,4],
 mine.forEach(([a,b]) => A.addMine(g, T(a,b))); A.start(g,'me');
 const res = D.analyze(D.engineInput(g), { timeMs: 800 });
 ok(res.moves.length === 14 && res.samples === 1, '14 sem puxar: informação perfeita (1 cálculo)');
+
+// --- regra da maior carroça ---
+{
+  let h = D.newGame('s7', true); [[6,6],[5,5],[1,2],[0,3],[2,4],[1,5],[3,6]].forEach(([a,b]) => A.addMine(h, T(a,b))); A.start(h, 'me');
+  let r = A.play(h, 'me', T(5,5)); ok(!!r.err, 'regra: tenho 6-6, não posso sair com 5-5');
+  r = A.play(h, 'me', T(6,6)); ok(r.ok, 'regra: saio com a 6-6');
+  h = D.newGame('s7', true); [[4,4],[1,1],[1,2],[0,3],[2,4],[1,5],[3,6]].forEach(([a,b]) => A.addMine(h, T(a,b))); A.start(h, 'opp');
+  ok(D.openingMask(h, 'opp') === ((1<<T(5,5)) | (1<<T(6,6))), 'regra: ele só pode sair com 5-5 ou 6-6');
+  r = A.play(h, 'opp', T(3,3)); ok(!!r.err, 'regra: ele não sai com 3-3 (menor que a minha 4-4)');
+  r = A.play(h, 'opp', T(5,5)); ok(r.ok, 'regra: ele sai com 5-5');
+  const inp = D.engineInput(h); ok(inp.events.some(e => e.m === (1<<T(6,6)) && e.d === 0), 'regra: ele saiu com 5-5, então não tem a 6-6');
+  h = D.newGame('p7', true); [[4,4],[1,1],[1,2],[0,3],[2,4],[1,5],[3,6]].forEach(([a,b]) => A.addMine(h, T(a,b))); A.start(h, 'me');
+  const res = D.analyze(D.engineInput(h), { timeMs: 300 }); ok(res.moves.length === 1 && res.moves[0].tile === T(4,4), 'regra: motor sugere a 4-4 na saída');
+  h = D.newGame('s7'); [[4,4],[1,1],[1,2],[0,3],[2,4],[1,5],[3,6]].forEach(([a,b]) => A.addMine(h, T(a,b))); A.start(h, 'me');
+  ok(A.play(h, 'me', T(1,2)).ok, 'sem a regra: saída livre');
+}
 console.log(bad ? bad + ' falhas' : 'tudo ok'); process.exit(bad ? 1 : 0);

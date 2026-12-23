@@ -168,6 +168,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
   <div class="row"><button id="btnMem">Memória da partida</button></div>
   <div class="row"><button id="btnSwitch">Trocar de jogo</button></div>
   <div class="row"><button id="btnTheme">Tema: automático</button><button id="btnMicOpt">Microfone: ligado</button></div>
+  <div class="row"><button id="btnRule">Saída: maior carroça</button></div>
   <div class="row"><button id="btnHelp">Comandos de voz</button><button id="btnHist">Partidas anteriores</button></div>
   <div class="row"><button class="ghost" data-close>Fechar</button></div></div></div>
 <!-- fim -->
@@ -224,7 +225,7 @@ function fitGrid(n, W, H, ar, gap, maxW, labelH) {
 // ---------- estado ----------
 let games = load(LS.games, {}), hist = load(LS.hist, []), cache = load(LS.cache, {});
 let cur = null, g = null, undoStack = {}, analysis = null, pendingSide = null, analyzing = false, lastProb = null;
-let micEnabled = load('dom.mic', true);
+let micEnabled = load('dom.mic', true), startRule = load('dom.startRule', true);
 const stacks = m => (undoStack[m] = undoStack[m] || []);
 function persist() { if (cur) games[cur] = g; save(LS.games, games); save(LS.last, cur); }
 function snapshot() { const s = stacks(cur); s.push(JSON.stringify(g)); if (s.length > 200) s.shift(); }
@@ -245,10 +246,10 @@ function renderHome() {
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
 function openGame(mode) {
   if (cur && g) persist();
-  cur = mode; g = games[mode] && games[mode].v === 1 ? games[mode] : D.newGame(mode);
+  cur = mode; g = games[mode] && games[mode].v === 1 ? games[mode] : D.newGame(mode, startRule);
   analysis = null; lastProb = null; persist(); show('game'); render(); requestAnalysis();
 }
-function newGame(mode) { kpFirst = null; addOrder = []; snapshot(); g = D.newGame(mode || cur); analysis = null; lastProb = null; persist(); closeModals(); render(); }
+function newGame(mode) { kpFirst = null; addOrder = []; snapshot(); g = D.newGame(mode || cur, startRule); analysis = null; lastProb = null; persist(); closeModals(); render(); }
 function goHome() { closeModals(); persist(); renderHome(); show('home'); }
 
 // ---------- análise (Web Worker) ----------
@@ -258,7 +259,7 @@ try {
   worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
   worker.onmessage = e => onAnalysis(e.data.id, e.data.r);
 } catch (e) { worker = null; }
-function keyOf(inp) { return cur + '|' + [inp.my, inp.unknown, inp.oppCount, inp.boneCount, inp.L, inp.R, inp.events.map(e => e.m + ':' + e.d).join(';')].join(','); }
+function keyOf(inp) { return cur + '|' + [inp.my, inp.unknown, inp.oppCount, inp.boneCount, inp.L, inp.R, inp.events.map(e => e.m + ':' + e.d).join(';'), inp.only || 0].join(','); }
 let lastKey = null;
 function requestAnalysis() {
   if (!g || g.phase !== 'play' || g.turn !== 'me') { analyzing = false; reqId++; return; }
@@ -406,7 +407,7 @@ function drawState(best, U) {
   if (g.phase === 'setup') {
     const k = D.pc(g.my), full = k === M.hand;
     if (full) { kpFirst = null; addOrder = []; }
-    pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>` : kpFirst != null && !gridMode ? `Pedra ${k + 1}/${M.hand}: <b>${kpFirst} – ?</b>` : `Suas pedras: <b>${k}/${M.hand}</b>${gridMode ? '' : ' <span class="m">· 2 números por pedra</span>'}`;
+    pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>${g.startDouble ? ' <span class="m">(quem tem a maior carroça)</span>' : ''}` : kpFirst != null && !gridMode ? `Pedra ${k + 1}/${M.hand}: <b>${kpFirst} – ?</b>` : `Suas pedras: <b>${k}/${M.hand}</b>${gridMode ? '' : ' <span class="m">· 2 números por pedra</span>'}`;
     if (full) ac.append(abtn('Eu começo', () => act([{ type: 'start', who: 'me' }]), 'gold'), abtn('Ele começa', () => act([{ type: 'start', who: 'opp' }]), 'gold'));
     else {
       if (!gridMode && (kpFirst != null || addOrder.length)) ac.append(abtn('⌫ Apagar', () => {
@@ -450,9 +451,10 @@ function drawState(best, U) {
     const again = lastE && lastE.k === 'pass' && lastE.who === 'me';
     const drew = g.pend >= 0 ? 'Ele comprou · ' : '';
     const items = [];
-    const cand = D.ids(U).filter(t => D.fits(t, g.L, g.R));
+    const om = D.openingMask(g, 'opp');
+    const cand = D.ids(U).filter(t => D.fits(t, g.L, g.R) && (om >> t & 1));
     const p = t => (lastProb ? lastProb[t] || 0 : 0);
-    cand.sort((x, y) => p(y) - p(x) || D.PIPS[y] - D.PIPS[x]);
+    cand.sort((x, y) => (g.L < 0 && g.startDouble ? (D.isDouble(y) - D.isDouble(x)) : 0) || p(y) - p(x) || D.PIPS[y] - D.PIPS[x]);
     for (const t of cand) {
       const op = D.sideOptions(g, t);
       for (const o of op) {
@@ -463,7 +465,8 @@ function drawState(best, U) {
         items.push({ t, a: disp[0], b: disp[1], label: op.length > 1 ? (o.side === 0 ? '◀ ' + g.L : g.R + ' ▶') : (lastProb && p(t) >= 0.5 ? Math.round(p(t) * 100) + '%' : ''), on: () => act([{ type: 'play', who: 'opp', t, side: o.side }]) });
       }
     }
-    pr.innerHTML = again ? `<b>Ele joga de novo</b> · você passou · toque na pedra dele` : `${drew}<b>Toque na pedra que ele jogou</b>`;
+    if (g.L < 0 && g.startDouble && om !== D.ALL) { pr.innerHTML = `<b>Ele sai com uma carroça</b> · toque na que ele jogou`; }
+    else pr.innerHTML = again ? `<b>Ele joga de novo</b> · você passou · toque na pedra dele` : `${drew}<b>Toque na pedra que ele jogou</b>`;
     ac.append(abtn('Passou', () => act([{ type: 'pass', who: 'opp' }])));
     if (M.draw && g.boneCount > 0) ac.append(abtn('Comprou +1', () => act([{ type: 'draw', who: 'opp', n: 1 }], true)));
     fillPanel(items, false, { labels: true, maxW: 96, empty: 'Nenhuma pedra possível encaixa: ele passou ou comprou.' });
@@ -550,6 +553,14 @@ function act(acts, quiet) {
 // Faz sozinho o que não tem escolha: passar quando ninguém pode jogar nem comprar,
 // e (no 14, em que o app sabe as pedras dele) jogar a única pedra possível dele.
 function autoSteps(msgs) {
+  // regra da maior carroça: quando dá para saber quem começa, começa sozinho
+  if (g.phase === 'setup' && g.startDouble && D.pc(g.my) === MODES[g.mode].hand) {
+    const md = D.maxDouble(g.my), U = D.unknownOf(g);
+    let who = null;
+    if (md === 6) who = 'me';
+    else if (g.mode === 's14') who = D.maxDouble(U) > md ? 'opp' : 'me';
+    if (who) { A.start(g, who); msgs.push(who === 'me' ? `Você tem a maior carroça (${md}-${md}): você começa` : 'Ele tem a maior carroça: ele começa'); }
+  }
   for (let i = 0; i < 12 && g.phase === 'play'; i++) {
     const M = MODES[g.mode], canDraw = M.draw && g.boneCount > 0;
     if (g.turn === 'me') {
@@ -559,6 +570,13 @@ function autoSteps(msgs) {
       const U = D.unknownOf(g), mv = D.genMoves(U, g.L, g.R);
       if (!mv.length && !canDraw) { A.pass(g, 'opp'); g.log[g.log.length - 1].auto = true; msgs.push('Ele passou (sem pedra)'); continue; }
       const knowsAll = g.boneCount === 0 && D.pc(U) === g.oppCount;
+      if (g.L < 0 && g.startDouble) { // saída dele: só carroça maior que a minha (ou a maior dele, se sei as pedras)
+        let om = D.openingMask(g, 'opp') & U;
+        if (knowsAll && D.maxDouble(U) >= 0) om = 1 << D.ID[D.maxDouble(U)][D.maxDouble(U)];
+        const opts = D.ids(om);
+        if (opts.length === 1) { A.play(g, 'opp', opts[0], 1, { auto: true }); msgs.push('Ele saiu com ' + nm(opts[0]) + ' (única carroça possível)'); continue; }
+        return;
+      }
       if (knowsAll && mv.length === 1) { A.play(g, 'opp', mv[0] >> 1, mv[0] & 1, { auto: true }); msgs.push('Ele jogou ' + nm(mv[0] >> 1) + ' (única possível)'); continue; }
       return;
     }
@@ -768,6 +786,9 @@ $('#btnEndSwitch').onclick = goHome;
 function micLabel() { $('#btnMicOpt').textContent = 'Microfone: ' + (micEnabled ? 'ligado' : 'desligado'); }
 $('#btnMicOpt').onclick = () => { micEnabled = !micEnabled; save('dom.mic', micEnabled); micLabel(); render(); };
 micLabel();
+function ruleLabel() { $('#btnRule').textContent = 'Saída: ' + (startRule ? 'maior carroça começa' : 'livre'); }
+$('#btnRule').onclick = () => { startRule = !startRule; save('dom.startRule', startRule); ruleLabel(); if (g && g.phase === 'setup') { g.startDouble = startRule; persist(); render(); } };
+ruleLabel();
 window.addEventListener('resize', render);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 

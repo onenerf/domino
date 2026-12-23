@@ -24,8 +24,16 @@ const check = (c, m) => { if (!c) { console.log('FALHOU:', m); process.exitCode 
       const sel = await p.evaluate(() => Domino.pc(JSON.parse(localStorage.getItem('dom.games'))[localStorage.getItem('dom.last').replace(/"/g, '')].my));
       check(sel === deal.my.length, `[${tag} ${mode}] marquei ${deal.my.length} pedras no teclado (${2 * deal.my.length} toques)`);
       if (shots && mode === 'p7') await p.screenshot({ path: `${shots}/${tag}_1_pedras.png` });
-      await p.click(`#actions button >> text=${deal.my.length % 2 ? 'Eu começo' : 'Ele começa'}`);
+      // regra do site: quem tem a maior carroça começa (com ela)
+      const maxD = h => { for (let n = 6; n >= 0; n--) if (h.includes(Domino.ID[n][n])) return n; return -1; };
+      const mD = maxD(deal.my), oD = maxD(deal.op);
+      const who = mD < 0 && oD < 0 ? (deal.my.length % 2 ? 'me' : 'opp') : mD > oD ? 'me' : 'opp';
+      await p.waitForTimeout(80);
+      const auto = await p.evaluate(() => JSON.parse(localStorage.getItem('dom.games'))[localStorage.getItem('dom.last').replace(/"/g, '')].phase === 'play');
+      if (!auto) await p.click(`#actions button >> text=${who === 'me' ? 'Eu começo' : 'Ele começa'}`);
+      else check(mD === 6 || mode === 's14', `[${tag} ${mode}] começou sozinho pela regra da maior carroça`);
       let op = new Set(deal.op), bone = deal.bone.slice(), taps = 0, followed = 0, guard = 0, shot2 = false, shot3 = false;
+      if (who === 'me' && mD >= 0) { await p.waitForSelector('#panel .tb.best', { timeout: 8000 }); const pt = await p.textContent('#prompt'); check(pt.includes(`Jogue ${mD}-${mD} de saída`), `[${tag} ${mode}] saída sugerida = minha maior carroça ${mD}-${mD} → ${pt.trim()}`); }
       while (guard++ < 120) {
         await p.waitForTimeout(60);
         const st = await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('dom.games'))[localStorage.getItem('dom.last').replace(/"/g, '')]; return { phase: g.phase, turn: g.turn, L: g.L, R: g.R, my: g.my, table: g.table, opp: g.oppCount }; });
@@ -41,7 +49,7 @@ const check = (c, m) => { if (!c) { console.log('FALHOU:', m); process.exitCode 
           else { await p.waitForFunction(() => /compre/.test(document.querySelector('#prompt').textContent)); const t = bone.shift(); const [a, c] = Domino.TILES[t]; await p.click(`#panel .key >> nth=${a}`); await p.waitForTimeout(20); await p.click(`#panel .key >> nth=${c}`); }
         } else {
           // robô: joga a primeira pedra real que encaixa; senão compra/passa
-          const fit = [...op].find(t => st.L < 0 || [st.L, st.R].some(n => Domino.TILES[t].includes(n)));
+          const fit = st.L < 0 && oD >= 0 ? Domino.ID[oD][oD] : [...op].find(t => st.L < 0 || [st.L, st.R].some(n => Domino.TILES[t].includes(n)));
           if (fit == null) {
             if (bone.length && (mode === 'p7' || mode === 'p3')) { await p.waitForFunction(() => /ele jogou|pedra dele/.test(document.querySelector('#prompt').textContent)); op.add(bone.shift()); await p.click('#actions button:has-text("Comprou")'); }
             else { await p.waitForFunction(() => /ele jogou|pedra dele/.test(document.querySelector('#prompt').textContent)); await p.click('#actions button:has-text("Passou")'); }
