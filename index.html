@@ -40,7 +40,8 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 #game.on{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
 .bar{display:flex;align-items:center;gap:4px;flex:none}
 .bar button{min-width:38px;min-height:36px;padding:0 8px}
-.ttl{flex:1;min-width:0;line-height:1.1}
+.ttl{flex:1;min-width:0;line-height:1.1;overflow:hidden}
+.ttl small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ttl b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ttl small{color:var(--muted);font-size:11.5px}
 .pill{background:var(--panel);border-radius:999px;padding:3px 8px;font-size:12.5px;white-space:nowrap}
@@ -69,6 +70,17 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 .tb.best svg{animation:pulse .7s ease-in-out infinite alternate}
 .tb.best .lb{color:#222;background:var(--gold);border-radius:6px;padding:0 4px;font-weight:800}
 @keyframes pulse{from{transform:scale(1);box-shadow:0 0 0 3px var(--gold),0 0 6px 2px rgba(255,212,0,.5)}to{transform:scale(1.07);box-shadow:0 0 0 4px var(--gold),0 0 18px 7px rgba(255,212,0,.9)}}
+/* teclado de números: 2 toques por pedra */
+.kpw{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%}
+.strip{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:14px}
+.strip svg{display:block}
+.strip button{padding:0;border:0;background:none;min-width:0;min-height:0}
+.kp{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.key{padding:2px;border-width:1px;min-width:0;flex:none;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;gap:1px}
+.key svg{display:block;border-radius:6px}
+.key i{font-style:normal;font-weight:800;font-size:13px;line-height:1}
+.key.first{background:var(--gold);color:#222}
+.key:disabled{opacity:.22}
 #actions{flex:none;display:flex;gap:6px;margin-top:2px}
 #actions:empty{display:none}
 #actions button{flex:1;min-height:44px;font-weight:600}
@@ -111,7 +123,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
   <div class="modes" id="modes"></div>
   <div class="tip">
     <b>Como jogar (tudo por toque):</b><br>
-    1. Toque nas suas pedras e em “Eu começo” ou “Ele começa”.<br>
+    1. Marque suas pedras no teclado: toque os 2 números de cada uma (5 e 3 = 5-3; carroça = o mesmo número 2 vezes). Depois “Eu começo” ou “Ele começa”.<br>
     2. Quando o robô jogar, toque na pedra dele: o app só mostra as que encaixam.<br>
     3. Na sua vez, jogue a pedra que está <b>pulsando</b> (toque nela aqui também).
   </div>
@@ -126,12 +138,11 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
   <div class="bar">
     <button class="ghost" id="btnBack" aria-label="Trocar de jogo">◀</button>
     <div class="ttl"><b id="gName">Dominó</b><small id="gSub"></small></div>
-    <span class="pill" id="bone"></span>
     <button class="ghost" id="btnMic" aria-label="Segure para falar">🎤</button>
     <button class="ghost" id="btnUndo" aria-label="Desfazer">↶</button>
     <button class="ghost" id="btnMenu" aria-label="Menu">⋯</button>
   </div>
-  <div id="info"><span id="oppLbl"></span><span id="voids"></span><span id="ends"></span></div>
+  <div id="info"><span id="oppLbl"></span><span id="bone"></span><span id="voids"></span><span id="ends"></span></div>
   <div id="board"><div id="chain"></div></div>
   <div id="prompt"></div>
   <div id="panel"></div>
@@ -725,7 +736,7 @@ function openGame(mode) {
   cur = mode; g = games[mode] && games[mode].v === 1 ? games[mode] : D.newGame(mode);
   analysis = null; lastProb = null; persist(); show('game'); render(); requestAnalysis();
 }
-function newGame(mode) { snapshot(); g = D.newGame(mode || cur); analysis = null; lastProb = null; persist(); closeModals(); render(); }
+function newGame(mode) { kpFirst = null; addOrder = []; snapshot(); g = D.newGame(mode || cur); analysis = null; lastProb = null; persist(); closeModals(); render(); }
 function goHome() { closeModals(); persist(); renderHome(); show('home'); }
 
 // ---------- análise (Web Worker) ----------
@@ -780,7 +791,7 @@ function draw() {
   const M = MODES[g.mode];
   $('#gName').textContent = M.short;
   $('#gSub').textContent = g.phase === 'setup' ? 'preparando' : g.phase === 'over' ? 'fim' : g.turn === 'me' ? 'sua vez' : 'vez dele';
-  $('#bone').textContent = M.draw ? 'monte ' + g.boneCount : g.mode === 's7' ? '14 dormem' : 'sem monte';
+  $('#bone').textContent = M.draw ? '· monte ' + g.boneCount : g.mode === 's7' ? '· 14 dormem' : '';
   $('#btnMic').style.display = micEnabled ? '' : 'none';
   const U = D.unknownOf(g), knowsAll = g.phase !== 'setup' && g.boneCount === 0 && D.pc(U) === g.oppCount;
   $('#oppLbl').innerHTML = `Ele: <b>${g.oppCount}</b>${knowsAll ? ' (sei quais)' : ''}`;
@@ -815,6 +826,47 @@ function fillPanel(items, vertical, opts) {
     p.appendChild(b);
   }
 }
+// ---------- teclado de números ----------
+let kpFirst = null, gridMode = load('dom.grid', false), addOrder = [];
+function halfSVG(n, w) { return `<svg width="${w}" height="${w}" viewBox="-1 -1 52 52"><rect x="0" y="0" width="50" height="50" rx="8" fill="var(--tile)" stroke="var(--tileEdge)" stroke-width="1.5"/><g fill="var(--pip)">${halfPips(n, 0, 0, 50, false)}</g></svg>`; }
+function keypad(allowed, onTile, chosen, onRemove) {
+  const p = $('#panel'); p.innerHTML = ''; p.style.gridTemplateColumns = '1fr'; p.style.gap = '0';
+  const W = p.clientWidth - 8, H = p.clientHeight - 12;
+  const wrap = document.createElement('div'); wrap.className = 'kpw'; p.appendChild(wrap);
+  let stripH = 0;
+  if (chosen) {
+    const st = document.createElement('div'); st.className = 'strip';
+    const n = Math.max(chosen.length, 1), sw = Math.max(30, Math.min(54, Math.floor((W - 4 * 6) / 7)));
+    for (const t of chosen) { const b = document.createElement('button'); b.innerHTML = tileSVG(TILES[t][0], TILES[t][1], false, sw); tap(b, () => onRemove(t)); st.appendChild(b); }
+    if (!chosen.length) st.innerHTML = '<span class="sub">toque o 1º e o 2º número de cada pedra</span>';
+    wrap.appendChild(st);
+    stripH = Math.ceil(n / 7) * (sw / 2 + 4) + 8;
+  }
+  // 7 teclas numa linha; se ficar pequeno demais e houver altura, 2 linhas (4 + 3)
+  // cada tecla = desenho (k) + 6px de borda/margem; rótulo do número = 14px
+  const gap = 6, pad = 6, lab = 14;
+  let k = Math.min((W - gap * 6) / 7 - pad, H - stripH - lab - pad - 6, 86), rows = 1;
+  const k2 = Math.min((W - gap * 3) / 4 - pad, (H - stripH - gap - 2 * (lab + pad) - 6) / 2, 86);
+  if (k2 > k * 1.25) { k = k2; rows = 2; }
+  k = Math.max(24, Math.floor(k));
+  const cols = rows === 2 ? 4 : 7;
+  const kp = document.createElement('div'); kp.className = 'kp'; kp.style.width = (cols * (k + pad) + (cols - 1) * gap) + 'px';
+  for (let n = 0; n < 7; n++) {
+    const b = document.createElement('button'); b.className = 'key' + (kpFirst === n ? ' first' : ''); b.style.width = (k + pad) + 'px';
+    b.innerHTML = halfSVG(n, k) + `<i>${n}</i>`;
+    const ok = kpFirst == null ? (allowed & D.NUM[n]) !== 0 : !!(allowed & bit(ID[kpFirst][n]));
+    b.disabled = !ok;
+    tap(b, () => {
+      if (!ok) return;
+      if (kpFirst == null) { kpFirst = n; render(); return; }
+      const t = ID[kpFirst][n]; kpFirst = null; onTile(t);
+    });
+    kp.appendChild(b);
+  }
+  wrap.appendChild(kp);
+}
+function modeToggle() { return abtn(gridMode ? '⌨ Teclado' : '▦ Grade', () => { gridMode = !gridMode; kpFirst = null; save('dom.grid', gridMode); render(); }, 'ghost'); }
+
 function drawState(best, U) {
   const pr = $('#prompt'), ac = $('#actions'), M = MODES[g.mode];
   ac.innerHTML = '';
@@ -822,9 +874,25 @@ function drawState(best, U) {
   // --- preparação: toque nas suas pedras ---
   if (g.phase === 'setup') {
     const k = D.pc(g.my), full = k === M.hand;
-    pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>` : `Toque nas suas pedras: <b>${k}/${M.hand}</b>`;
+    if (full) { kpFirst = null; addOrder = []; }
+    pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>` : kpFirst != null && !gridMode ? `Pedra ${k + 1}/${M.hand}: <b>${kpFirst} – ?</b>` : `Suas pedras: <b>${k}/${M.hand}</b>${gridMode ? '' : ' <span class="m">· 2 números por pedra</span>'}`;
     if (full) ac.append(abtn('Eu começo', () => act([{ type: 'start', who: 'me' }]), 'gold'), abtn('Ele começa', () => act([{ type: 'start', who: 'opp' }]), 'gold'));
-    else if (k) ac.append(abtn('Limpar', () => act([{ type: 'clear' }], true), 'ghost'));
+    else {
+      if (!gridMode && (kpFirst != null || addOrder.length)) ac.append(abtn('⌫ Apagar', () => {
+        if (kpFirst != null) { kpFirst = null; render(); return; }
+        const t = addOrder.pop(); if (t != null && (g.my & bit(t))) act([{ type: 'remove', t }], true); else render();
+      }));
+      if (k) ac.append(abtn('Limpar', () => { kpFirst = null; addOrder = []; act([{ type: 'clear' }], true); }, 'ghost'));
+      ac.append(modeToggle());
+    }
+    if (!full && !gridMode) {
+      const chosen = addOrder.filter(t => g.my & bit(t)).concat(D.ids(g.my).filter(t => !addOrder.includes(t)));
+      keypad(D.ALL, t => {
+        if (g.my & bit(t)) { toast('Você já marcou a ' + nm(t) + ' (toque nela em cima para tirar)', true); render(); return; }
+        if (act([{ type: 'add', t }], true)) addOrder.push(t);
+      }, chosen, t => { act([{ type: 'remove', t }], true); });
+      return;
+    }
     const items = [];
     for (let t = 0; t < 28; t++) {
       const sel = !!(g.my & bit(t));
@@ -870,9 +938,10 @@ function drawState(best, U) {
   const playable = new Set(D.genMoves(g.my, g.L, g.R).map(m => m >> 1));
   if (!playable.size) {
     if (M.draw && g.boneCount > 0) {
-      pr.innerHTML = `<b>Sem pedra:</b> compre e toque na que veio`;
-      const items = D.ids(U).map(t => ({ a: TILES[t][0], b: TILES[t][1], on: () => act([{ type: 'draw', who: 'me', t }]) }));
-      fillPanel(items, false, { maxW: 80 });
+      pr.innerHTML = kpFirst != null && !gridMode ? `Comprou: <b>${kpFirst} – ?</b>` : `<b>Sem pedra:</b> compre e marque a que veio`;
+      ac.append(modeToggle());
+      if (!gridMode) keypad(U, t => act([{ type: 'draw', who: 'me', t }]), null, null);
+      else fillPanel(D.ids(U).map(t => ({ a: TILES[t][0], b: TILES[t][1], on: () => act([{ type: 'draw', who: 'me', t }]) })), false, { maxW: 80 });
     } else {
       pr.innerHTML = `<b>Sem pedra para jogar: passe</b>`;
       ac.append(abtn('Passei', () => act([{ type: 'pass', who: 'me' }]), 'gold'));
@@ -972,7 +1041,7 @@ function onHandTap(t) {
 }
 function undo() {
   const s = stacks(cur); if (!s.length) { toast('Nada para desfazer', true); return; }
-  g = JSON.parse(s.pop()); persist(); closeModals(); analysis = null; render(); requestAnalysis(); toast('Desfeito');
+  g = JSON.parse(s.pop()); kpFirst = null; persist(); closeModals(); analysis = null; render(); requestAnalysis(); toast('Desfeito');
 }
 function finishGame() {
   const r = g.result; if (!r) return;

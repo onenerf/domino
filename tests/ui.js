@@ -16,11 +16,13 @@ const check = (c, m) => { if (!c) { console.log('FALHOU:', m); process.exitCode 
       // sorteia as mãos
       const deal = await p.evaluate(m => { const M = Domino.MODES[m]; const d = [...Array(28).keys()].sort(() => Math.random() - .5); return { my: d.slice(0, M.hand), op: d.slice(M.hand, 2 * M.hand), bone: d.slice(2 * M.hand) }; }, mode);
       // toca nas minhas pedras (o painel mostra as 28 em ordem)
-      for (const t of deal.my) { await p.click(`#panel .tb >> nth=${t}`); await p.waitForTimeout(30); }
-      const sel = await p.$$eval('#panel .tb.sel', x => x.length);
-      check(sel === deal.my.length, `[${tag} ${mode}] escolhi ${deal.my.length} pedras por toque`);
-      const allVisible = await p.$$eval('#panel .tb', els => els.every(e => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }));
-      check(allVisible, `[${tag} ${mode}] pedras cabem na tela`);
+      const keysVisible = await p.$$eval('#panel .key', els => els.length === 7 && els.every(e => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0 && r.width >= 28; }));
+      check(keysVisible, `[${tag} ${mode}] teclado de 7 números cabe na tela`);
+      if (shots && mode === 'p7') await p.screenshot({ path: `${shots}/${tag}_0_teclado.png` });
+      const t0 = Date.now();
+      for (const t of deal.my) { const [a, c] = Domino.TILES[t]; await p.click(`#panel .key >> nth=${a}`); await p.waitForTimeout(20); await p.click(`#panel .key >> nth=${c}`); await p.waitForTimeout(20); }
+      const sel = await p.evaluate(() => Domino.pc(JSON.parse(localStorage.getItem('dom.games'))[localStorage.getItem('dom.last').replace(/"/g, '')].my));
+      check(sel === deal.my.length, `[${tag} ${mode}] marquei ${deal.my.length} pedras no teclado (${2 * deal.my.length} toques)`);
       if (shots && mode === 'p7') await p.screenshot({ path: `${shots}/${tag}_1_pedras.png` });
       await p.click(`#actions button >> text=${deal.my.length % 2 ? 'Eu começo' : 'Ele começa'}`);
       let op = new Set(deal.op), bone = deal.bone.slice(), taps = 0, followed = 0, guard = 0, shot2 = false, shot3 = false;
@@ -34,7 +36,7 @@ const check = (c, m) => { if (!c) { console.log('FALHOU:', m); process.exitCode 
             if (shots && mode === 'p7' && !shot2) { shot2 = true; await p.screenshot({ path: `${shots}/${tag}_2_minhavez.png` }); }
             await p.click('#panel .tb.best', { force: true }); followed++;
           } else if (await p.$('#actions button:has-text("Passei")')) await p.click('#actions button:has-text("Passei")');
-          else { await p.waitForFunction(() => /compre/.test(document.querySelector('#prompt').textContent)); const t = bone.shift(); const idx = await p.evaluate(t => { const g = JSON.parse(localStorage.getItem('dom.games'))[localStorage.getItem('dom.last').replace(/"/g, '')]; return Domino.ids(Domino.unknownOf(g)).indexOf(t); }, t); await p.click(`#panel .tb >> nth=${idx}`); }
+          else { await p.waitForFunction(() => /compre/.test(document.querySelector('#prompt').textContent)); const t = bone.shift(); const [a, c] = Domino.TILES[t]; await p.click(`#panel .key >> nth=${a}`); await p.waitForTimeout(20); await p.click(`#panel .key >> nth=${c}`); }
         } else {
           // robô: joga a primeira pedra real que encaixa; senão compra/passa
           const fit = [...op].find(t => st.L < 0 || [st.L, st.R].some(n => Domino.TILES[t].includes(n)));
