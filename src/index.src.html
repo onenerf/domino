@@ -56,7 +56,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 #prompt{flex:none;margin-top:4px;padding:5px 8px;border-radius:10px;background:rgba(0,0,0,.28);font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #prompt b{color:var(--gold);font-size:15.5px}
 #prompt .m{color:var(--muted);font-size:12px}
-#panel{flex:1;min-height:0;position:relative;display:grid;justify-content:center;align-content:center;padding:6px 2px}
+#panel{flex:1;min-height:0;position:relative;overflow:hidden;display:grid;justify-content:center;align-content:center;padding:6px 2px}
 .tb{position:relative;padding:0;border:0;background:none;min-width:0;min-height:0;border-radius:8px;display:flex;flex-direction:column;align-items:center}
 .tb svg{display:block;border-radius:7px}
 .tb .lb{font-size:11px;color:var(--muted);height:14px;line-height:14px;white-space:nowrap}
@@ -69,7 +69,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 @keyframes pulse{from{transform:scale(1);box-shadow:0 0 0 3px var(--gold),0 0 6px 2px rgba(255,212,0,.5)}to{transform:scale(1.07);box-shadow:0 0 0 4px var(--gold),0 0 18px 7px rgba(255,212,0,.9)}}
 /* teclado de números: 2 toques por pedra */
 .kpw{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%}
-.strip{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:14px}
+.strip{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:14px;flex:none;margin-top:4px}
 .strip svg{display:block}
 .strip button{padding:0;border:0;background:none;min-width:0;min-height:0}
 .kp{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
@@ -81,6 +81,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 #actions{flex:none;display:flex;gap:6px;margin-top:2px}
 #actions:empty{display:none}
 #actions button{flex:1;min-height:44px;font-weight:600}
+@media (max-height:340px){#actions button{min-height:32px}.bar button{min-height:30px;min-width:34px}.ttl small{display:none}#prompt{padding:3px 8px;margin-top:2px}}
 #btnMic.rec{background:#e53935;animation:rec 1s ease-out infinite}
 @keyframes rec{0%{box-shadow:0 0 0 0 rgba(229,57,53,.7)}100%{box-shadow:0 0 0 12px rgba(229,57,53,0)}}
 .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px;margin-right:5px}
@@ -142,6 +143,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
   <div id="info"><span id="oppLbl"></span><span id="bone"></span><span id="voids"></span><span id="ends"></span></div>
   <div id="board"><div id="chain"></div></div>
   <div id="prompt"></div>
+  <div id="chosen" class="strip" style="display:none"></div>
   <div id="panel"></div>
   <div id="actions"></div>
 </section>
@@ -308,6 +310,8 @@ function draw() {
     const lp = [...g.log].reverse().find(e => e.k === 'play');
     board.scrollLeft = lp && lp.side === 0 && g.chain.length > 1 ? 0 : board.scrollWidth;
   }
+  board.style.display = g.phase === 'setup' ? 'none' : '';
+  $('#chosen').style.display = 'none'; $('#chosen').innerHTML = '';
   drawState(best, U);
 }
 // monta o painel com pedras clicáveis no maior tamanho que couber
@@ -330,30 +334,26 @@ function fillPanel(items, vertical, opts) {
 let kpFirst = null, gridMode = load('dom.grid', false), addOrder = [];
 function halfSVG(n, w) { return `<svg width="${w}" height="${w}" viewBox="-1 -1 52 52"><rect x="0" y="0" width="50" height="50" rx="8" fill="var(--tile)" stroke="var(--tileEdge)" stroke-width="1.5"/><g fill="var(--pip)">${halfPips(n, 0, 0, 50, false)}</g></svg>`; }
 function keypad(allowed, onTile, chosen, onRemove) {
-  const p = $('#panel'); p.innerHTML = ''; p.style.gridTemplateColumns = '1fr'; p.style.gap = '0';
-  const W = p.clientWidth - 8, H = p.clientHeight - 12;
-  const wrap = document.createElement('div'); wrap.className = 'kpw'; p.appendChild(wrap);
-  let stripH = 0;
+  // pedras já marcadas: numa faixa própria, fora do teclado (toque para tirar)
+  const ch = $('#chosen'); ch.innerHTML = '';
+  ch.style.display = chosen ? '' : 'none';
   if (chosen) {
-    const st = document.createElement('div'); st.className = 'strip';
-    const n = Math.max(chosen.length, 1), sw = Math.max(30, Math.min(54, Math.floor((W - 4 * 6) / 7)));
-    for (const t of chosen) { const b = document.createElement('button'); b.innerHTML = tileSVG(TILES[t][0], TILES[t][1], false, sw); tap(b, () => onRemove(t)); st.appendChild(b); }
-    if (!chosen.length) st.innerHTML = '<span class="sub">toque o 1º e o 2º número de cada pedra</span>';
-    wrap.appendChild(st);
-    stripH = Math.ceil(n / 7) * (sw / 2 + 4) + 8;
+    const W0 = ch.clientWidth || $('#game').clientWidth - 12;
+    const sw = Math.max(26, Math.min(48, Math.floor((W0 - 6 * 4) / 7)));
+    for (const t of chosen) { const b = document.createElement('button'); b.innerHTML = tileSVG(TILES[t][0], TILES[t][1], false, sw); tap(b, () => onRemove(t)); ch.appendChild(b); }
+    if (!chosen.length) ch.innerHTML = '<span class="sub">toque o 1º e o 2º número de cada pedra</span>';
   }
-  // 7 teclas numa linha; se ficar pequeno demais e houver altura, 2 linhas (4 + 3)
-  // cada tecla = desenho (k) + 6px de borda/margem; rótulo do número = 14px
+  const p = $('#panel'); p.innerHTML = ''; p.style.gridTemplateColumns = '1fr'; p.style.gap = '0';
+  const W = p.clientWidth - 8, H = p.clientHeight - 10;
+  // 7 teclas numa linha ou 4 + 3; cada tecla = desenho (k) + 6px; rótulo = 14px
   const gap = 6, pad = 6, lab = 14;
-  let k = Math.min((W - gap * 6) / 7 - pad, H - stripH - lab - pad - 6, 86), rows = 1;
-  const k2 = Math.min((W - gap * 3) / 4 - pad, (H - stripH - gap - 2 * (lab + pad) - 6) / 2, 86);
-  if (k2 > k * 1.25) { k = k2; rows = 2; }
-  k = Math.max(24, Math.floor(k));
-  const cols = rows === 2 ? 4 : 7;
-  const kp = document.createElement('div'); kp.className = 'kp'; kp.style.width = (cols * (k + pad) + (cols - 1) * gap) + 'px';
+  const k1 = Math.min((W - gap * 6) / 7 - pad, H - lab - pad, 86);
+  const k2 = Math.min((W - gap * 3) / 4 - pad, (H - gap - 2 * (lab + pad)) / 2, 86);
+  let rows = k2 > k1 * 1.25 ? 2 : 1, k = Math.max(16, Math.floor(rows === 2 ? k2 : k1));
+  const kp = document.createElement('div'); kp.className = 'kp';
+  const keys = [];
   for (let n = 0; n < 7; n++) {
-    const b = document.createElement('button'); b.className = 'key' + (kpFirst === n ? ' first' : ''); b.style.width = (k + pad) + 'px';
-    b.innerHTML = halfSVG(n, k) + `<i>${n}</i>`;
+    const b = document.createElement('button'); b.className = 'key' + (kpFirst === n ? ' first' : '');
     const ok = kpFirst == null ? (allowed & D.NUM[n]) !== 0 : !!(allowed & bit(ID[kpFirst][n]));
     b.disabled = !ok;
     tap(b, () => {
@@ -361,9 +361,16 @@ function keypad(allowed, onTile, chosen, onRemove) {
       if (kpFirst == null) { kpFirst = n; render(); return; }
       const t = ID[kpFirst][n]; kpFirst = null; onTile(t);
     });
-    kp.appendChild(b);
+    kp.appendChild(b); keys.push([b, n]);
   }
-  wrap.appendChild(kp);
+  const size = k => {
+    const cols = rows === 2 ? 4 : 7;
+    kp.style.width = (cols * (k + pad) + (cols - 1) * gap) + 'px';
+    for (const [b, n] of keys) { b.style.width = (k + pad) + 'px'; b.innerHTML = halfSVG(n, k) + (k >= 26 ? `<i>${n}</i>` : ''); }
+  };
+  p.appendChild(kp); size(k);
+  // garante que cabe: diminui até não passar por cima de nada
+  for (let i = 0; i < 12 && k > 16 && (kp.offsetHeight > p.clientHeight - 4 || kp.offsetWidth > p.clientWidth); i++) { k = Math.max(16, Math.floor(k * 0.88)); size(k); }
 }
 function modeToggle() { return abtn(gridMode ? '⌨ Teclado' : '▦ Grade', () => { gridMode = !gridMode; kpFirst = null; save('dom.grid', gridMode); render(); }, 'ghost'); }
 
@@ -386,7 +393,9 @@ function drawState(best, U) {
       ac.append(modeToggle());
     }
     if (!full && !gridMode) {
-      const chosen = addOrder.filter(t => g.my & bit(t)).concat(D.ids(g.my).filter(t => !addOrder.includes(t)));
+      // uma entrada por pedra, só as que estão marcadas agora (corrige repetição depois de tirar/desfazer)
+      addOrder = [...new Set(addOrder)].filter(t => g.my & bit(t));
+      const chosen = addOrder.concat(D.ids(g.my).filter(t => !addOrder.includes(t)));
       keypad(D.ALL, t => {
         if (g.my & bit(t)) { toast('Você já marcou a ' + nm(t) + ' (toque nela em cima para tirar)', true); render(); return; }
         if (act([{ type: 'add', t }], true)) addOrder.push(t);
