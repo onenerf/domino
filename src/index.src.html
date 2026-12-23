@@ -6,109 +6,96 @@
 <meta name="theme-color" content="#0f3d2e">
 <meta name="color-scheme" content="dark">
 <meta name="darkreader-lock">
-<title>Dominó — melhor jogada por voz</title>
+<title>Dominó — melhor jogada</title>
 <style>
-:root{color-scheme:dark;--felt:#0f5a3f;--felt2:#0b4632;--ink:#f2f5f3;--muted:#a9c7b9;--panel:rgba(0,0,0,.22);--gold:#ffd400;--red:#ff5a4e;--btn:#1b6e50;--btn2:#14543d;--tile:#fbfaf6;--tileEdge:#c9c3b3;--pip:#1b1b1b;--line:#9a937f;--sheet:#123d2e;--mic:#c62828;--mic2:#e53935;--toast:#fff;--toastInk:#111;--back1:#7b4a2a;--back2:#4d2c17}
-/* modo noturno: fundo quase preto, pedras marfim suaves (sem ofuscar), destaque dourado mantido */
-html.night{--felt:#0d1a15;--felt2:#050b09;--ink:#d9e2dd;--muted:#7f968b;--panel:rgba(255,255,255,.045);--gold:#f2c200;--red:#e8675d;--btn:#16251f;--btn2:#101b16;--tile:#d8d2c2;--tileEdge:#8f8878;--pip:#151515;--line:#7d7666;--sheet:#0e1814;--mic:#8e1f1f;--mic2:#b02a2a;--toast:#1f2b26;--toastInk:#e6ece9;--back1:#4a2e1c;--back2:#2a190e}
-html.night button{border-color:rgba(255,255,255,.08)}
-html.night #mic{border-color:rgba(255,255,255,.5)}
-html.night .ht.best{box-shadow:0 0 0 4px var(--gold),0 0 16px 4px rgba(242,194,0,.55)}
+:root{color-scheme:dark;--felt:#0f5a3f;--felt2:#0b4632;--ink:#f2f5f3;--muted:#a9c7b9;--panel:rgba(0,0,0,.22);--gold:#ffd400;--red:#ff5a4e;--btn:#1b6e50;--tile:#fbfaf6;--tileEdge:#c9c3b3;--pip:#1b1b1b;--line:#9a937f;--sheet:#123d2e;--toast:#fff;--toastInk:#111}
+/* modo noturno: fundo quase preto, pedras marfim suaves, destaque dourado */
+html.night{--felt:#0d1a15;--felt2:#050b09;--ink:#d9e2dd;--muted:#7f968b;--panel:rgba(255,255,255,.045);--gold:#f2c200;--red:#e8675d;--btn:#16251f;--tile:#d8d2c2;--tileEdge:#8f8878;--pip:#151515;--line:#7d7666;--sheet:#0e1814;--toast:#1f2b26;--toastInk:#e6ece9}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,var(--felt) 0%,var(--felt2) 75%) fixed;color:var(--ink);font:15px/1.35 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,var(--felt) 0%,var(--felt2) 75%) fixed;color:var(--ink);font:15px/1.3 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;overscroll-behavior:none}
 body{user-select:none;-webkit-user-select:none}
-button{font:inherit;color:var(--ink);background:var(--btn);border:1px solid rgba(255,255,255,.12);border-radius:12px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer}
-button:active{filter:brightness(1.15)}
+button{font:inherit;color:var(--ink);background:var(--btn);border:1px solid rgba(255,255,255,.12);border-radius:10px;min-height:40px;min-width:40px;padding:0 10px;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.2)}
 button.ghost{background:transparent}
-button.warn{background:#7a2a22}
 button.gold{background:var(--gold);color:#222;font-weight:700;border-color:transparent}
-.screen{display:none;max-width:560px;margin:0 auto;min-height:100%;padding:10px 10px calc(118px + env(safe-area-inset-bottom))}
+.screen{display:none;max-width:620px;margin:0 auto}
 .screen.on{display:block}
-h1{font-size:22px;margin:6px 0 2px}
 .sub{color:var(--muted);font-size:13px}
 /* tela inicial */
-.modes{display:grid;gap:10px;margin-top:14px}
-.mode{display:flex;align-items:center;gap:12px;text-align:left;padding:14px;border-radius:16px;background:var(--panel);border:1px solid rgba(255,255,255,.12);min-height:84px}
-.mode b{font-size:18px;display:block}
+#home{padding:10px 10px 24px}
+#home h1{font-size:22px;margin:6px 0 2px;display:flex;align-items:center;gap:8px}
+#home h1 span{flex:1}
+.modes{display:grid;gap:8px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.mode{display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;background:var(--panel);min-height:70px}
+.mode b{font-size:17px;display:block}
 .mode .sub{display:block;margin-top:2px}
 .mode .cont{margin-left:auto;font-size:12px;background:var(--gold);color:#222;border-radius:999px;padding:3px 9px;font-weight:700;white-space:nowrap}
-.mode .stats{font-size:12px;color:var(--muted);margin-top:4px;display:block}
-.home-tip{margin-top:16px;padding:12px;border-radius:12px;background:var(--panel);font-size:13.5px;color:var(--muted)}
-.home-tip b{color:var(--ink)}
-/* jogo */
-header{display:flex;align-items:center;gap:6px}
-header h2{flex:1;margin:0;font-size:17px;line-height:1.15;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header h2 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
-.pill{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
-#opp{margin-top:8px;padding:8px;border-radius:14px;background:var(--panel)}
-#opp .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px;gap:8px}
-#opp .lbl b{color:var(--ink)}
-#oppTiles{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;min-height:34px}
-.back{width:20px;height:36px;border-radius:5px;background:linear-gradient(135deg,var(--back1),var(--back2));border:1px solid #2b170b}
-.voids{color:var(--gold)}
-#board{position:relative;margin-top:8px;min-height:150px;padding:30px 8px 10px;border-radius:14px;border:2px dashed rgba(255,255,255,.12)}
-#chain{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;align-items:center}
-#chain svg{display:block}
-.ends{position:absolute;top:4px;left:8px;right:8px;display:flex;justify-content:space-between;pointer-events:none}
-.end{font-weight:800;font-size:15px;background:rgba(0,0,0,.35);border-radius:999px;padding:2px 10px}
-.end.hot{background:var(--gold);color:#222;animation:pulseEnd .8s ease-in-out infinite alternate}
-@keyframes pulseEnd{to{transform:scale(1.15)}}
-#empty{color:var(--muted);text-align:center;padding:18px 6px;font-size:14px}
-#status{margin-top:8px;padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.3);min-height:48px;font-size:15px}
-#status b.big{font-size:18px;color:var(--gold)}
-#status .meta{color:var(--muted);font-size:12.5px;margin-top:3px}
-#hand{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;min-height:96px;padding:6px 0}
-.ht{position:relative;border:0;padding:0;background:none;min-width:0;min-height:0;border-radius:10px;transition:transform .15s}
-.ht svg{display:block;border-radius:9px}
-.ht .pct{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
-.ht.dim{opacity:.45}
-.ht.best{z-index:2;animation:pulse .75s ease-in-out infinite alternate;box-shadow:0 0 0 4px var(--gold),0 0 18px 6px rgba(255,212,0,.75)}
-.ht.best .pct{color:var(--gold);font-weight:700}
-.ht.best::before{content:"JOGUE";position:absolute;top:-22px;left:50%;transform:translateX(-50%);background:var(--gold);color:#222;font-weight:800;font-size:11px;padding:1px 7px;border-radius:999px}
-@keyframes pulse{from{transform:translateY(0) scale(1);box-shadow:0 0 0 3px var(--gold),0 0 8px 2px rgba(255,212,0,.55)}to{transform:translateY(-8px) scale(1.1);box-shadow:0 0 0 5px var(--gold),0 0 28px 12px rgba(255,212,0,.95)}}
-#actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:22px;justify-content:center}
-#actions button{flex:1 1 140px}
-/* barra do microfone */
-#micbar{position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.55) 30%);display:none;z-index:5}
-#micbar.on{display:block}
-#microw{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
-#heard{max-width:560px;margin:0 auto 6px;text-align:center;font-size:14px;color:var(--muted);min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#heard b{color:var(--ink)}
-#mic{width:78px;height:78px;border-radius:50%;background:var(--mic);border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 18px rgba(0,0,0,.4)}
-#mic.on{background:var(--mic2);animation:micOn 1.1s ease-out infinite}
-@keyframes micOn{0%{box-shadow:0 0 0 0 rgba(229,57,53,.7)}100%{box-shadow:0 0 0 22px rgba(229,57,53,0)}}
-#mic svg{width:36px;height:36px}
-.side-btn{width:96px;font-size:13px}
+.mode .stats{font-size:12px;color:var(--muted);margin-top:3px;display:block}
+.tip{margin-top:12px;padding:12px;border-radius:12px;background:var(--panel);font-size:13.5px;color:var(--muted)}
+.tip b{color:var(--ink)}
+/* partida: ocupa exatamente a altura disponível (funciona em tela dividida) */
+#game.on{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
+.bar{display:flex;align-items:center;gap:4px;flex:none}
+.bar button{min-width:38px;min-height:36px;padding:0 8px}
+.ttl{flex:1;min-width:0;line-height:1.1}
+.ttl b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl small{color:var(--muted);font-size:11.5px}
+.pill{background:var(--panel);border-radius:999px;padding:3px 8px;font-size:12.5px;white-space:nowrap}
+#info{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-top:3px;flex:none;white-space:nowrap;overflow:hidden}
+#info b{color:var(--ink)}
+#voids{color:var(--gold);overflow:hidden;text-overflow:ellipsis}
+#ends{margin-left:auto;font-weight:800;color:var(--ink);font-size:14px}
+#ends .hot{color:#222;background:var(--gold);border-radius:6px;padding:0 5px}
+#board{flex:none;margin-top:3px;border-radius:10px;background:var(--panel);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-height:30px;display:flex;align-items:center}
+#board::-webkit-scrollbar{display:none}
+#chain{display:flex;gap:2px;align-items:center;padding:3px 6px;margin:0 auto}
+#chain svg{display:block;flex:none}
+#board.wrap{overflow:auto;max-height:26vh}
+#board.wrap #chain{flex-wrap:wrap;justify-content:center}
+#prompt{flex:none;margin-top:4px;padding:5px 8px;border-radius:10px;background:rgba(0,0,0,.28);font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prompt b{color:var(--gold);font-size:15.5px}
+#prompt .m{color:var(--muted);font-size:12px}
+#panel{flex:1;min-height:0;position:relative;display:grid;justify-content:center;align-content:center;padding:6px 2px}
+.tb{position:relative;padding:0;border:0;background:none;min-width:0;min-height:0;border-radius:8px;display:flex;flex-direction:column;align-items:center}
+.tb svg{display:block;border-radius:7px}
+.tb .lb{font-size:11px;color:var(--muted);height:14px;line-height:14px;white-space:nowrap}
+.tb.dim svg{opacity:.4}
+.tb.sel svg{box-shadow:0 0 0 3px var(--gold);border-radius:7px}
+.tb.sel .lb{color:var(--gold);font-weight:700}
+.tb.best{z-index:2}
+.tb.best svg{animation:pulse .7s ease-in-out infinite alternate}
+.tb.best .lb{color:#222;background:var(--gold);border-radius:6px;padding:0 4px;font-weight:800}
+@keyframes pulse{from{transform:scale(1);box-shadow:0 0 0 3px var(--gold),0 0 6px 2px rgba(255,212,0,.5)}to{transform:scale(1.07);box-shadow:0 0 0 4px var(--gold),0 0 18px 7px rgba(255,212,0,.9)}}
+#actions{flex:none;display:flex;gap:6px;margin-top:2px}
+#actions:empty{display:none}
+#actions button{flex:1;min-height:44px;font-weight:600}
+#btnMic.rec{background:#e53935;animation:rec 1s ease-out infinite}
+@keyframes rec{0%{box-shadow:0 0 0 0 rgba(229,57,53,.7)}100%{box-shadow:0 0 0 12px rgba(229,57,53,0)}}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px;margin-right:5px}
+@keyframes sp{to{transform:rotate(360deg)}}
 /* janelas */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
 .modal.on{display:flex}
-.sheet{background:var(--sheet);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:88vh;overflow:auto;padding:14px 14px calc(16px + env(safe-area-inset-bottom))}
-.sheet h3{margin:0 0 8px;font-size:18px}
-.sheet .row{display:flex;gap:8px;margin-top:10px}
+.sheet{background:var(--sheet);border-radius:16px 16px 0 0;width:100%;max-width:620px;max-height:92vh;overflow:auto;padding:12px 12px calc(14px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 8px;font-size:17px}
+.sheet .row{display:flex;gap:8px;margin-top:8px}
 .sheet .row button{flex:1}
-#pickGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-#pickGrid button{padding:2px;background:rgba(255,255,255,.06);min-height:0}
-#pickGrid button.sel{box-shadow:0 0 0 3px var(--gold)}
-#pickGrid button:disabled{opacity:.2}
-#pickGrid svg{width:100%;height:auto;display:block}
-.probs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.probs{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:6px}
 .prob{background:rgba(0,0,0,.25);border-radius:10px;padding:4px;text-align:center;font-size:12px}
 .prob svg{width:100%;height:auto}
-.prob .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:3px;overflow:hidden}
-.prob .bar i{display:block;height:100%;background:var(--gold)}
+.prob .bar2{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:3px;overflow:hidden}
+.prob .bar2 i{display:block;height:100%;background:var(--gold)}
 .nums{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}
 .nums div{background:rgba(0,0,0,.25);border-radius:8px;padding:5px 0}
 .nums div.void{outline:2px solid var(--red)}
-.log{font-size:13px;line-height:1.5;color:var(--muted);max-height:30vh;overflow:auto}
+.log{font-size:13px;line-height:1.5;color:var(--muted);max-height:34vh;overflow:auto}
 .log b{color:var(--ink)}
 .log .ok{color:#7ee2a8}.log .no{color:#ffb4a8}
-#toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-160px);visibility:hidden;transition:transform .2s,visibility .2s;background:var(--toast);color:var(--toastInk);border-radius:12px;padding:10px 14px;z-index:30;max-width:92vw;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#toast{position:fixed;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-120px);visibility:hidden;transition:transform .18s,visibility .18s;background:var(--toast);color:var(--toastInk);border-radius:12px;padding:8px 12px;z-index:30;max-width:92vw;font-weight:600;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}
 #toast.on{transform:translateX(-50%) translateY(0);visibility:visible}
 #toast.err{background:#ffdad5;color:#7a120a}
-.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px;margin-right:6px}
-@keyframes sp{to{transform:rotate(360deg)}}
 .help p{margin:6px 0;font-size:14px}
-.help code{background:rgba(0,0,0,.3);padding:1px 5px;border-radius:5px;color:#fff}
+.help code{background:rgba(0,0,0,.3);padding:1px 5px;border-radius:5px}
 </style>
 </head>
 <body>
@@ -116,45 +103,38 @@ header h2 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 
 <!-- TELA: escolher o jogo -->
 <section class="screen on" id="home">
-  <h1>Dominó</h1>
-  <div class="sub" style="display:flex;align-items:center;gap:8px"><span style="flex:1">Escolha o jogo. Você é as pedras de baixo; o adversário, as de cima.</span><button class="ghost" id="btnTheme2" aria-label="Modo noturno">🌙</button></div>
+  <h1><span>Dominó</span><button class="ghost" id="btnTheme2" aria-label="Tema">🌙</button></h1>
+  <div class="sub">Escolha o jogo. Você é as pedras de baixo; o adversário (o robô), as de cima.</div>
   <div class="modes" id="modes"></div>
-  <div class="home-tip">
-    <b>Como usar:</b> toque no <b>microfone</b> e diga suas pedras (“seis e seis, cinco e três…”).
-    Depois diga quem começa (“eu começo” / “ele começa”). A cada jogada do adversário, diga a pedra dele
-    (“cinco e dois”, “passou”, “comprou dois e jogou quatro e um”). A pedra que você deve jogar fica <b>pulsando</b>.
-    <div style="margin-top:8px"><button class="ghost" id="btnHelp2">Ver todos os comandos de voz</button></div>
+  <div class="tip">
+    <b>Como jogar (tudo por toque):</b><br>
+    1. Toque nas suas pedras e em “Eu começo” ou “Ele começa”.<br>
+    2. Quando o robô jogar, toque na pedra dele: o app só mostra as que encaixam.<br>
+    3. Na sua vez, jogue a pedra que está <b>pulsando</b> (toque nela aqui também).
+  </div>
+  <div class="tip">
+    <b>Tela dividida (Samsung):</b> abra o jogo do robô, toque no botão de apps recentes (|||), toque no ícone do Dominó e escolha
+    <b>“Abrir em tela dividida”</b>. Arraste a barra do meio para deixar o Dominó pequeno embaixo: a tela se ajusta sozinha.
   </div>
 </section>
 
 <!-- TELA: partida -->
 <section class="screen" id="game">
-  <header>
+  <div class="bar">
     <button class="ghost" id="btnBack" aria-label="Trocar de jogo">◀</button>
-    <h2 id="gTitle"><span id="gName">Dominó</span><small id="gSub"></small></h2>
+    <div class="ttl"><b id="gName">Dominó</b><small id="gSub"></small></div>
     <span class="pill" id="bone"></span>
+    <button class="ghost" id="btnMic" aria-label="Segure para falar">🎤</button>
     <button class="ghost" id="btnUndo" aria-label="Desfazer">↶</button>
     <button class="ghost" id="btnMenu" aria-label="Menu">⋯</button>
-  </header>
-  <div id="opp"><div class="lbl"><span id="oppLbl"></span><span class="voids" id="voids"></span></div><div id="oppTiles"></div></div>
-  <div id="board"><div class="ends"><span class="end" id="endL"></span><span class="end" id="endR"></span></div><div id="chain"></div><div id="empty"></div></div>
-  <div id="status"></div>
-  <div id="hand"></div>
+  </div>
+  <div id="info"><span id="oppLbl"></span><span id="voids"></span><span id="ends"></span></div>
+  <div id="board"><div id="chain"></div></div>
+  <div id="prompt"></div>
+  <div id="panel"></div>
   <div id="actions"></div>
 </section>
 
-<!-- barra do microfone -->
-<div id="micbar">
-  <div id="heard">Toque no microfone e fale</div>
-  <div id="microw">
-    <button class="side-btn" id="btnPick">🁫 Escolher<br>pedra</button>
-    <button id="mic" aria-label="Microfone"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
-    <button class="side-btn" id="btnMem">🧠 Memória</button>
-  </div>
-</div>
-
-<!-- escolher pedra (sem voz) -->
-<div class="modal" id="mPick"><div class="sheet"><h3 id="pickTitle">Escolher pedra</h3><div id="pickGrid"></div><div class="row"><button class="ghost" data-close>Fechar</button></div></div></div>
 <!-- escolher ponta -->
 <div class="modal" id="mSide"><div class="sheet"><h3 id="sideTitle">Em qual ponta?</h3><div class="row" id="sideBtns"></div><div class="row"><button class="ghost" data-close>Cancelar</button></div></div></div>
 <!-- memória -->
@@ -162,10 +142,10 @@ header h2 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 <!-- menu -->
 <div class="modal" id="mMenu"><div class="sheet"><h3>Partida</h3>
   <div class="row"><button id="btnNew">Nova partida (mesmo jogo)</button></div>
+  <div class="row"><button id="btnMem">Memória da partida</button></div>
   <div class="row"><button id="btnSwitch">Trocar de jogo</button></div>
-  <div class="row"><button id="btnTheme">Tema: automático</button></div>
-  <div class="row"><button id="btnHelp">Comandos de voz</button></div>
-  <div class="row"><button id="btnHist">Partidas anteriores</button></div>
+  <div class="row"><button id="btnTheme">Tema: automático</button><button id="btnMicOpt">Microfone: ligado</button></div>
+  <div class="row"><button id="btnHelp">Comandos de voz</button><button id="btnHist">Partidas anteriores</button></div>
   <div class="row"><button class="ghost" data-close>Fechar</button></div></div></div>
 <!-- fim -->
 <div class="modal" id="mEnd"><div class="sheet"><h3 id="endTitle"></h3><div id="endBody" class="sub"></div><div class="row" id="endWho"></div>
@@ -173,14 +153,11 @@ header h2 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
   <div class="row"><button class="ghost" data-close>Ver a mesa</button></div></div></div>
 <!-- ajuda / histórico -->
 <div class="modal" id="mHelp"><div class="sheet help">
-  <h3>Comandos de voz</h3>
-  <p><b>Suas pedras:</b> <code>seis e seis, cinco e três, branco e um…</code> (vale “carroça de cinco”, “bucha de branco”, “53”, “sena e quina”, “ás e duque”, “meia” = 6). Para tirar: <code>tira cinco e três</code> · <code>limpar</code></p>
-  <p><b>Quem começa:</b> <code>eu começo</code> · <code>ele começa</code></p>
-  <p><b>Jogada do adversário:</b> <code>cinco e dois</code> · <code>ele jogou quatro e um</code> · se encaixa nas duas pontas: <code>cinco e três no cinco</code> ou <code>…na esquerda / na direita</code></p>
-  <p><b>Adversário sem pedra:</b> <code>passou</code> · <code>comprou</code> · <code>comprou três e jogou seis e dois</code> · <code>comprou duas pedras</code></p>
-  <p><b>Sua jogada:</b> toque na pedra que pulsa (ou diga <code>joguei seis e quatro</code>). <b>Comprou do monte:</b> <code>comprei seis e dois</code> · <b>Passou:</b> <code>passei</code></p>
-  <p><b>Errou?</b> <code>desfazer</code> (ou o botão ↶). <b>Nova partida:</b> <code>nova partida</code></p>
-  <p class="sub">O microfone fica ligado até você tocar nele de novo. Funciona melhor no Chrome (Android) e no Safari (iPhone), com internet.</p>
+  <h3>Microfone (opcional)</h3>
+  <p><b>Segure o 🎤</b>, fale e solte. Uma frase por vez.</p>
+  <p><b>Suas pedras:</b> <code>seis e seis, cinco e três…</code> (vale “carroça de cinco”, “bucha de branco”, “53”, “sena”, “meia” = 6) · <code>eu começo</code> / <code>ele começa</code></p>
+  <p><b>Robô:</b> <code>cinco e dois</code> · <code>passou</code> · <code>comprou dois e jogou quatro e um</code></p>
+  <p><b>Você:</b> <code>comprei seis e dois</code> · <code>passei</code> · <code>desfazer</code></p>
   <div class="row"><button class="ghost" data-close>Fechar</button></div></div></div>
 <div class="modal" id="mHist"><div class="sheet" id="histBody"></div></div>
 
@@ -198,21 +175,33 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const PP = { 0: [], 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2]] };
 function halfPips(n, x0, y0, s, horiz) {
   let o = '';
-  for (let [x, y] of PP[n]) { if (horiz && n === 6) [x, y] = [y, x]; o += `<circle cx="${x0 + s * (0.22 + 0.28 * x)}" cy="${y0 + s * (0.22 + 0.28 * y)}" r="${s * 0.095}"/>`; }
+  for (let [x, y] of PP[n]) { if (horiz && n === 6) [x, y] = [y, x]; o += `<circle cx="${x0 + s * (0.22 + 0.28 * x)}" cy="${y0 + s * (0.22 + 0.28 * y)}" r="${s * 0.1}"/>`; }
   return o;
 }
 // vertical: a em cima, b embaixo. w = largura em px
-function tileSVG(a, b, vertical, w, extra) {
+function tileSVG(a, b, vertical, w) {
   const s = 50, W = vertical ? s : 2 * s, H = vertical ? 2 * s : s, h = vertical ? w * 2 : w / 2;
   const p1 = vertical ? halfPips(a, 0, 0, s, false) : halfPips(a, 0, 0, s, true);
   const p2 = vertical ? halfPips(b, 0, s, s, false) : halfPips(b, s, 0, s, true);
   const ln = vertical ? `<line x1="7" y1="50" x2="43" y2="50"/>` : `<line x1="50" y1="7" x2="50" y2="43"/>`;
-  return `<svg ${extra || ''} width="${w}" height="${h}" viewBox="-1 -1 ${W + 2} ${H + 2}"><rect x="0" y="0" width="${W}" height="${H}" rx="8" fill="var(--tile)" stroke="var(--tileEdge)" stroke-width="1.5"/><g stroke="var(--line)" stroke-width="2">${ln}</g><g fill="var(--pip)">${p1}${p2}</g></svg>`;
+  return `<svg width="${w}" height="${h}" viewBox="-1 -1 ${W + 2} ${H + 2}"><rect x="0" y="0" width="${W}" height="${H}" rx="8" fill="var(--tile)" stroke="var(--tileEdge)" stroke-width="1.5"/><g stroke="var(--line)" stroke-width="2">${ln}</g><g fill="var(--pip)">${p1}${p2}</g></svg>`;
+}
+// maior tamanho de pedra que cabe n pedras numa caixa W×H (ar = altura/largura)
+function fitGrid(n, W, H, ar, gap, maxW, labelH) {
+  let best = { cols: Math.max(1, n), w: 0 };
+  for (let c = 1; c <= Math.max(1, n); c++) {
+    const r = Math.ceil(n / c);
+    const w = Math.min((W - gap * (c - 1)) / c, (H - gap * (r - 1) - labelH * r) / r / ar, maxW);
+    if (w > best.w + 0.5) best = { cols: c, w };
+  }
+  best.w = Math.max(14, Math.floor(best.w));
+  return best;
 }
 
 // ---------- estado ----------
 let games = load(LS.games, {}), hist = load(LS.hist, []), cache = load(LS.cache, {});
-let cur = null, g = null, undoStack = {}, analysis = null, pendingSide = null, analyzing = false;
+let cur = null, g = null, undoStack = {}, analysis = null, pendingSide = null, analyzing = false, lastProb = null;
+let micEnabled = load('dom.mic', true);
 const stacks = m => (undoStack[m] = undoStack[m] || []);
 function persist() { if (cur) games[cur] = g; save(LS.games, games); save(LS.last, cur); }
 function snapshot() { const s = stacks(cur); s.push(JSON.stringify(g)); if (s.length > 200) s.shift(); }
@@ -225,18 +214,19 @@ function renderHome() {
     const st = hist.filter(h => h.mode === k), w = st.filter(h => h.winner === 'me').length, l = st.filter(h => h.winner === 'opp').length;
     const cont = sv && sv.phase !== 'over' && (sv.my || sv.log.length) ? '<span class="cont">continuar</span>' : '';
     const b = document.createElement('button'); b.className = 'mode';
-    b.innerHTML = `${tileSVG(M.hand === 3 ? 1 : M.hand === 14 ? 6 : 5, M.hand === 3 ? 2 : M.hand === 14 ? 6 : 2, true, 26)}<span><b>${M.title}</b><span class="sub">${M.desc}</span>${st.length ? `<span class="stats">Você ${w} × ${l} adversário</span>` : ''}</span>${cont}`;
+    b.innerHTML = `${tileSVG(M.hand === 3 ? 1 : M.hand === 14 ? 6 : 5, M.hand === 3 ? 2 : M.hand === 14 ? 6 : 2, true, 24)}<span><b>${M.title}</b><span class="sub">${M.desc}</span>${st.length ? `<span class="stats">Você ${w} × ${l} adversário</span>` : ''}</span>${cont}`;
     b.onclick = () => openGame(k);
     box.appendChild(b);
   }
 }
-function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#micbar').classList.toggle('on', id === 'game'); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
 function openGame(mode) {
   if (cur && g) persist();
   cur = mode; g = games[mode] && games[mode].v === 1 ? games[mode] : D.newGame(mode);
-  analysis = null; persist(); show('game'); render(); requestAnalysis();
+  analysis = null; lastProb = null; persist(); show('game'); render(); requestAnalysis();
 }
-function newGame(mode) { snapshot(); g = D.newGame(mode || cur); analysis = null; persist(); closeModals(); render(); toast('Nova partida: diga suas ' + MODES[g.mode].hand + ' pedras'); }
+function newGame(mode) { snapshot(); g = D.newGame(mode || cur); analysis = null; lastProb = null; persist(); closeModals(); render(); }
+function goHome() { closeModals(); persist(); renderHome(); show('home'); }
 
 // ---------- análise (Web Worker) ----------
 let worker = null, reqId = 0;
@@ -248,10 +238,10 @@ try {
 function keyOf(inp) { return cur + '|' + [inp.my, inp.unknown, inp.oppCount, inp.boneCount, inp.L, inp.R, inp.events.map(e => e.m + ':' + e.d).join(';')].join(','); }
 let lastKey = null;
 function requestAnalysis() {
-  if (!g || g.phase !== 'play' || g.turn !== 'me') { analysis = null; analyzing = false; return; }
+  if (!g || g.phase !== 'play' || g.turn !== 'me') { analyzing = false; reqId++; return; }
   const inp = D.engineInput(g), key = keyOf(inp);
   if (!D.genMoves(inp.my, inp.L, inp.R).length) { analysis = { moves: [], action: MODES[g.mode].draw && g.boneCount > 0 ? 'draw' : 'pass' }; analyzing = false; render(); return; }
-  if (cache[key]) { analysis = expand(cache[key]); analysis.fromMemory = true; analyzing = false; render(); return; }
+  if (cache[key]) { analysis = expand(cache[key]); analysis.fromMemory = true; lastProb = analysis.oppProb; analyzing = false; render(); return; }
   lastKey = key; analyzing = true; analysis = null; render();
   const opts = { timeMs: g.mode === 's14' ? (g.table ? 1200 : 1800) : (g.table ? 550 : 900) };
   const id = ++reqId;
@@ -262,133 +252,162 @@ function compact(r) { return { m: r.moves.map(x => [x.mv, +x.mean.toFixed(2), +x
 function expand(c) { return { moves: c.m.map(([mv, mean, win, bd]) => ({ mv, tile: mv >> 1, side: mv & 1, mean, win, bound: !!bd })), exact: !!c.e, samples: c.s, oppProb: c.p }; }
 function onAnalysis(id, r) {
   if (id !== reqId) return;
-  analyzing = false; analysis = r;
+  analyzing = false; analysis = r; if (r.oppProb && r.samples) lastProb = r.oppProb;
   if (lastKey && r.moves.length) {
     cache[lastKey] = compact(r);
     const ks = Object.keys(cache); if (ks.length > 600) for (const k of ks.slice(0, ks.length - 600)) delete cache[k];
     save(LS.cache, cache);
   }
-  if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+  if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {}
   render();
 }
 
 // ---------- desenho da partida ----------
 const nm = t => TILES[t][0] + '-' + TILES[t][1];
-function render() {
-  if (!g) return;
-  const M = MODES[g.mode];
-  $('#gName').textContent = 'Dominó ' + M.short;
-  $('#gSub').textContent = g.phase === 'setup' ? 'preparando' : g.phase === 'over' ? 'fim de partida' : g.turn === 'me' ? 'sua vez' : 'vez do adversário';
-  $('#bone').textContent = M.draw ? 'monte ' + g.boneCount : g.mode === 's7' ? '14 dormem' : 'sem monte';
-  // adversário
-  const U = D.unknownOf(g), knowsAll = g.phase !== 'setup' && g.boneCount === 0 && D.pc(U) === g.oppCount;
-  $('#oppLbl').innerHTML = `Adversário · <b>${g.oppCount}</b> pedra${g.oppCount === 1 ? '' : 's'}${knowsAll ? ' (o app sabe quais)' : ''}`;
-  const vd = g.phase === 'play' ? D.voids(g) : [];
-  $('#voids').textContent = vd.length ? 'não tem: ' + vd.join(' · ') : '';
-  const ot = $('#oppTiles');
-  if (knowsAll) ot.innerHTML = D.ids(U).map(t => tileSVG(TILES[t][0], TILES[t][1], true, 18)).join('');
-  else ot.innerHTML = Array.from({ length: Math.min(g.oppCount, 22) }, () => '<div class="back"></div>').join('') + (g.oppCount > 22 ? `<span class="pill">+${g.oppCount - 22}</span>` : '');
-  // mesa
-  const best = bestMove();
-  const n = g.chain.length, tw = n > 20 ? 40 : n > 12 ? 48 : 58;
-  $('#chain').innerHTML = g.chain.map(([a, b]) => a === b ? tileSVG(a, b, true, tw / 2) : tileSVG(a, b, false, tw)).join('');
-  $('#empty').textContent = n ? '' : g.phase === 'setup' ? `Diga suas ${M.hand} pedras no microfone (ou toque em “Escolher pedra”).` : 'Mesa vazia';
-  const eL = $('#endL'), eR = $('#endR');
-  eL.textContent = g.L >= 0 ? '◀ ' + g.L : ''; eR.textContent = g.R >= 0 ? g.R + ' ▶' : '';
-  eL.classList.toggle('hot', !!best && g.L >= 0 && best.side === 0); eR.classList.toggle('hot', !!best && g.L >= 0 && best.side === 1);
-  eL.style.display = g.L >= 0 ? '' : 'none'; eR.style.display = g.L >= 0 ? '' : 'none';
-  // minhas pedras
-  const hand = $('#hand'); hand.innerHTML = '';
-  const mine = D.ids(g.my).sort((x, y) => D.PIPS[y] - D.PIPS[x] || y - x);
-  const w = mine.length > 10 ? 34 : mine.length > 7 ? 40 : 46;
-  const playable = g.phase === 'play' ? new Set(D.genMoves(g.my, g.L, g.R).map(m => m >> 1)) : null;
-  const winOf = {}; if (analysis && analysis.moves) for (const m of analysis.moves) if (!(m.tile in winOf)) winOf[m.tile] = m;
-  for (const t of mine) {
-    const b = document.createElement('button'); b.className = 'ht';
-    b.innerHTML = tileSVG(TILES[t][0], TILES[t][1], true, w);
-    if (playable && !playable.has(t)) b.classList.add('dim');
-    if (best && best.tile === t) b.classList.add('best');
-    const m = winOf[t];
-    if (m && g.turn === 'me') b.insertAdjacentHTML('beforeend', `<span class="pct">${m.bound && !(best && best.tile === t) ? 'pior' : Math.round(m.win * 100) + '%'}</span>`);
-    b.onclick = () => onHandTap(t);
-    hand.appendChild(b);
-  }
-  renderStatus(best, playable);
-  renderActions(playable);
-}
 function bestMove() { return g.phase === 'play' && g.turn === 'me' && analysis && analysis.moves && analysis.moves.length ? analysis.moves[0] : null; }
-function sideText(m) { if (g.L < 0) return 'de saída'; return 'na ponta do ' + (m.side === 0 ? g.L : g.R) + (g.L === g.R ? '' : m.side === 0 ? ' (esquerda)' : ' (direita)'); }
-function renderStatus(best, playable) {
-  const st = $('#status'), M = MODES[g.mode];
-  if (g.phase === 'setup') {
-    const k = D.pc(g.my);
-    st.innerHTML = k < M.hand ? `Diga suas pedras: <b class="big">${k}/${M.hand}</b><div class="meta">Ex.: “seis e seis, cinco e três, quatro e dois…” · toque numa pedra para tirar</div>`
-      : `Pedras completas ✔ <b class="big">Quem começa?</b><div class="meta">Diga “eu começo” ou “ele começa”</div>`;
-    return;
-  }
-  if (g.phase === 'over') { st.innerHTML = resultText(); return; }
-  if (g.turn === 'opp') {
-    const last = g.log[g.log.length - 1];
-    const lastTxt = last && last.who === 'me' && last.k === 'play' ? `Você jogou ${nm(last.t)}. ` : '';
-    const drew = g.pend >= 0 ? `Ele comprou (${g.oppCount} pedras). ` : '';
-    st.innerHTML = `${lastTxt}${drew}<b class="big">Vez do adversário</b><div class="meta">Diga a pedra que ele jogou${M.draw ? ', “comprou…”' : ''} ou “passou”</div>`;
-    return;
-  }
-  if (analyzing) { st.innerHTML = `<span class="spin"></span>Calculando a melhor jogada…`; return; }
-  if (analysis && analysis.action === 'draw') { st.innerHTML = `<b class="big">Você não tem pedra: compre do monte</b><div class="meta">Diga “comprei seis e dois” (a pedra que veio) ou toque em “Escolher pedra”</div>`; return; }
-  if (analysis && analysis.action === 'pass') { st.innerHTML = `<b class="big">Você não tem pedra: passe</b><div class="meta">Diga “passei” ou toque no botão</div>`; return; }
-  if (best) {
-    const pct = Math.round(best.win * 100);
-    const second = analysis.moves.find(m => m.tile !== best.tile);
-    const mem = analysis.fromMemory ? ' · da memória' : '';
-    const U = D.unknownOf(g), knows = g.boneCount === 0 && D.pc(U) === g.oppCount;
-    const how = knows ? (analysis.exact ? 'o app sabe as pedras dele · calculado até o fim' : 'o app sabe as pedras dele · calculado vários lances à frente')
-      : `${analysis.samples || 0} mãos possíveis do adversário simuladas`;
-    st.innerHTML = `Jogue <b class="big">${nm(best.tile)}</b> ${sideText(best)}<div class="meta">Chance de vitória ~${pct}%${second ? ` · 2ª opção ${nm(second.tile)}` : ''} · ${how}${mem}</div>`;
-  } else st.innerHTML = 'Sua vez';
-}
-function resultText() {
-  const r = g.result; if (!r) return '';
-  if (r.how === 'bateu') return r.winner === 'me' ? '<b class="big">Você bateu! 🎉</b>' : '<b class="big">O adversário bateu.</b>';
-  return `<b class="big">Jogo trancado</b><div class="meta">Seus pontos: ${r.mine}${r.his != null ? ' · dele: ' + r.his : ''}${r.winner === 'me' ? ' · você ganhou' : r.winner === 'opp' ? ' · ele ganhou' : r.winner === 'tie' ? ' · empate' : ''}</div>`;
-}
+function sideText(m) { if (g.L < 0) return 'de saída'; return '→ ponta do ' + (m.side === 0 ? g.L : g.R); }
 function btn(label, fn, cls) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; if (cls) b.className = cls; return b; }
-function renderActions(playable) {
-  const a = $('#actions'); a.innerHTML = '';
+// toque que vale ao soltar o dedo, mesmo se a tela foi redesenhada no meio do toque (ex.: cálculo terminou)
+function tap(el, fn) {
+  if (!fn) return;
+  el.addEventListener('pointerup', e => { if (e.button > 0) return; e.preventDefault(); fn(); });
+}
+function abtn(label, fn, cls) { const b = document.createElement('button'); b.textContent = label; tap(b, fn); if (cls) b.className = cls; return b; }
+let raf = 0;
+function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
+function draw() {
+  if (!g || !$('#game').classList.contains('on')) return;
   const M = MODES[g.mode];
+  $('#gName').textContent = M.short;
+  $('#gSub').textContent = g.phase === 'setup' ? 'preparando' : g.phase === 'over' ? 'fim' : g.turn === 'me' ? 'sua vez' : 'vez dele';
+  $('#bone').textContent = M.draw ? 'monte ' + g.boneCount : g.mode === 's7' ? '14 dormem' : 'sem monte';
+  $('#btnMic').style.display = micEnabled ? '' : 'none';
+  const U = D.unknownOf(g), knowsAll = g.phase !== 'setup' && g.boneCount === 0 && D.pc(U) === g.oppCount;
+  $('#oppLbl').innerHTML = `Ele: <b>${g.oppCount}</b>${knowsAll ? ' (sei quais)' : ''}`;
+  const vd = g.phase === 'play' ? D.voids(g) : [];
+  $('#voids').textContent = vd.length ? '· não tem ' + vd.join(',') : '';
+  const best = bestMove();
+  $('#ends').innerHTML = g.L >= 0 ? `<span class="${best && best.side === 0 ? 'hot' : ''}">◀${g.L}</span> · <span class="${best && best.side === 1 ? 'hot' : ''}">${g.R}▶</span>` : '';
+  // mesa: uma faixa (tela pequena) ou várias linhas (tela grande)
+  const H = window.innerHeight, big = H > 640;
+  const board = $('#board'); board.classList.toggle('wrap', big);
+  const n = g.chain.length, tw = big ? (n > 20 ? 40 : n > 12 ? 48 : 56) : 42;
+  $('#chain').innerHTML = n ? g.chain.map(([a, b]) => a === b ? tileSVG(a, b, true, tw / 2) : tileSVG(a, b, false, tw)).join('') : `<span class="sub" style="padding:0 6px">mesa vazia</span>`;
+  if (!big && n) { // mostra a ponta onde caiu a última pedra
+    const lp = [...g.log].reverse().find(e => e.k === 'play');
+    board.scrollLeft = lp && lp.side === 0 && g.chain.length > 1 ? 0 : board.scrollWidth;
+  }
+  drawState(best, U);
+}
+// monta o painel com pedras clicáveis no maior tamanho que couber
+function fillPanel(items, vertical, opts) {
+  opts = opts || {};
+  const p = $('#panel'); p.innerHTML = '';
+  if (!items.length) { if (opts.empty) p.innerHTML = `<div class="sub" style="text-align:center">${opts.empty}</div>`; p.style.gridTemplateColumns = ''; return; }
+  const W = p.clientWidth - 4, Hh = p.clientHeight - 12, gap = vertical ? 8 : 6, lab = opts.labels ? 14 : 0;
+  const f = fitGrid(items.length, W, Hh, vertical ? 2 : 0.5, gap, vertical ? (opts.maxW || 64) : (opts.maxW || 110), lab);
+  p.style.gridTemplateColumns = `repeat(${f.cols}, ${f.w}px)`; p.style.gap = gap + 'px';
+  for (const it of items) {
+    const b = document.createElement('button'); b.className = 'tb ' + (it.cls || '');
+    b.innerHTML = tileSVG(it.a, it.b, vertical, f.w) + (lab ? `<span class="lb">${it.label || ''}</span>` : '');
+    if (it.t != null) b.dataset.t = it.t;
+    tap(b, it.on);
+    p.appendChild(b);
+  }
+}
+function drawState(best, U) {
+  const pr = $('#prompt'), ac = $('#actions'), M = MODES[g.mode];
+  ac.innerHTML = '';
+  const mine = D.ids(g.my).sort((x, y) => D.PIPS[y] - D.PIPS[x] || y - x);
+  // --- preparação: toque nas suas pedras ---
   if (g.phase === 'setup') {
-    const full = D.pc(g.my) === M.hand;
-    a.append(btn('Eu começo', () => act([{ type: 'start', who: 'me' }]), full ? 'gold' : ''), btn('Ele começa', () => act([{ type: 'start', who: 'opp' }]), full ? 'gold' : ''));
-    if (g.my) a.append(btn('Limpar', () => act([{ type: 'clear' }]), 'ghost'));
+    const k = D.pc(g.my), full = k === M.hand;
+    pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>` : `Toque nas suas pedras: <b>${k}/${M.hand}</b>`;
+    if (full) ac.append(abtn('Eu começo', () => act([{ type: 'start', who: 'me' }]), 'gold'), abtn('Ele começa', () => act([{ type: 'start', who: 'opp' }]), 'gold'));
+    else if (k) ac.append(abtn('Limpar', () => act([{ type: 'clear' }], true), 'ghost'));
+    const items = [];
+    for (let t = 0; t < 28; t++) {
+      const sel = !!(g.my & bit(t));
+      if (full && !sel) continue; // completo: mostra só as suas (toque para tirar)
+      items.push({ a: TILES[t][0], b: TILES[t][1], cls: sel ? 'sel' : '', on: () => act([{ type: sel ? 'remove' : 'add', t }], true) });
+    }
+    fillPanel(items, false);
     return;
   }
-  if (g.phase === 'over') { a.append(btn('Nova partida', () => newGame(), 'gold'), btn('Trocar de jogo', goHome)); return; }
+  // --- fim ---
+  if (g.phase === 'over') {
+    const r = g.result;
+    pr.innerHTML = r.how === 'bateu' ? (r.winner === 'me' ? '<b>Você bateu! 🎉</b>' : '<b>Ele bateu.</b>')
+      : `<b>Trancado</b> · seus pontos ${r.mine}${r.his != null ? ' · dele ' + r.his : ''}`;
+    ac.append(abtn('Nova partida', () => newGame(), 'gold'), abtn('Trocar de jogo', goHome));
+    fillPanel(mine.map(t => ({ a: TILES[t][0], b: TILES[t][1] })), true);
+    return;
+  }
+  // --- vez do adversário: só as pedras possíveis, 1 toque ---
   if (g.turn === 'opp') {
-    a.append(btn('Ele passou', () => act([{ type: 'pass', who: 'opp' }])));
-    if (M.draw && g.boneCount > 0) a.append(btn('Ele comprou 1', () => act([{ type: 'draw', who: 'opp', n: 1 }])));
+    const drew = g.pend >= 0 ? 'Ele comprou · ' : '';
+    const items = [];
+    const cand = D.ids(U).filter(t => D.fits(t, g.L, g.R));
+    const p = t => (lastProb ? lastProb[t] || 0 : 0);
+    cand.sort((x, y) => p(y) - p(x) || D.PIPS[y] - D.PIPS[x]);
+    for (const t of cand) {
+      const op = D.sideOptions(g, t);
+      for (const o of op) {
+        // mostra a pedra já virada para a ponta onde encaixa
+        const [a, b] = TILES[t];
+        const end = g.L < 0 ? null : o.side === 0 ? g.L : g.R;
+        const disp = end == null ? [a, b] : (o.side === 0 ? (b === end ? [a, b] : [b, a]) : (a === end ? [a, b] : [b, a]));
+        items.push({ t, a: disp[0], b: disp[1], label: op.length > 1 ? (o.side === 0 ? '◀ ' + g.L : g.R + ' ▶') : (lastProb && p(t) >= 0.5 ? Math.round(p(t) * 100) + '%' : ''), on: () => act([{ type: 'play', who: 'opp', t, side: o.side }]) });
+      }
+    }
+    pr.innerHTML = `${drew}<b>Toque na pedra que ele jogou</b>`;
+    ac.append(abtn('Passou', () => act([{ type: 'pass', who: 'opp' }])));
+    if (M.draw && g.boneCount > 0) ac.append(abtn('Comprou +1', () => act([{ type: 'draw', who: 'opp', n: 1 }], true)));
+    fillPanel(items, false, { labels: true, maxW: 96, empty: 'Nenhuma pedra possível encaixa: ele passou ou comprou.' });
     return;
   }
-  if (playable && !playable.size) {
-    if (M.draw && g.boneCount > 0) a.append(btn('Escolher a pedra que comprei', () => openPicker('draw'), 'gold'));
-    else a.append(btn('Passei', () => act([{ type: 'pass', who: 'me' }]), 'gold'));
+  // --- minha vez ---
+  const playable = new Set(D.genMoves(g.my, g.L, g.R).map(m => m >> 1));
+  if (!playable.size) {
+    if (M.draw && g.boneCount > 0) {
+      pr.innerHTML = `<b>Sem pedra:</b> compre e toque na que veio`;
+      const items = D.ids(U).map(t => ({ a: TILES[t][0], b: TILES[t][1], on: () => act([{ type: 'draw', who: 'me', t }]) }));
+      fillPanel(items, false, { maxW: 80 });
+    } else {
+      pr.innerHTML = `<b>Sem pedra para jogar: passe</b>`;
+      ac.append(abtn('Passei', () => act([{ type: 'pass', who: 'me' }]), 'gold'));
+      fillPanel(mine.map(t => ({ a: TILES[t][0], b: TILES[t][1], cls: 'dim' })), true);
+    }
+    return;
   }
+  if (analyzing || !analysis) pr.innerHTML = `<span class="spin"></span>Calculando a melhor jogada…`;
+  else if (best) {
+    const how = analysis.exact ? 'exato' : analysis.samples ? analysis.samples + ' simulações' : '';
+    pr.innerHTML = `Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${analysis.fromMemory ? ' · memória' : ''}</span>`;
+  }
+  const winOf = {}; if (analysis && analysis.moves) for (const m of analysis.moves) if (!(m.tile in winOf)) winOf[m.tile] = m;
+  const items = mine.map(t => {
+    const m = winOf[t], isBest = best && best.tile === t;
+    return { a: TILES[t][0], b: TILES[t][1], cls: isBest ? 'best' : playable.has(t) ? '' : 'dim',
+      label: isBest ? 'JOGUE' : m ? (m.bound ? '' : Math.round(m.win * 100) + '%') : '', on: () => onHandTap(t) };
+  });
+  fillPanel(items, true, { labels: true, maxW: 60 });
 }
 
 // ---------- ações ----------
-function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'on' + (err ? ' err' : ''); clearTimeout(toast.h); toast.h = setTimeout(() => t.className = '', err ? 3200 : 2000); }
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'on' + (err ? ' err' : ''); clearTimeout(toast.h); toast.h = setTimeout(() => t.className = '', err ? 3000 : 1300); }
 function describe(x) {
   switch (x.type) {
     case 'add': return 'Sua pedra: ' + nm(x.t);
     case 'remove': return 'Tirei ' + nm(x.t);
     case 'clear': return 'Pedras apagadas';
-    case 'start': return x.who === 'me' ? 'Você começa' : 'Adversário começa';
-    case 'play': return (x.who === 'me' ? 'Você jogou ' : 'Adversário jogou ') + nm(x.t);
-    case 'draw': return x.who === 'me' ? 'Você comprou ' + nm(x.t) : 'Adversário comprou ' + (x.n || 1);
-    case 'pass': return x.who === 'me' ? 'Você passou' : 'Adversário passou';
+    case 'start': return x.who === 'me' ? 'Você começa' : 'Ele começa';
+    case 'play': return (x.who === 'me' ? 'Você jogou ' : 'Ele jogou ') + nm(x.t);
+    case 'draw': return x.who === 'me' ? 'Você comprou ' + nm(x.t) : 'Ele comprou 1';
+    case 'pass': return x.who === 'me' ? 'Você passou' : 'Ele passou';
   }
   return '';
 }
-// executa uma lista de ações num estado; devolve {ok, msgs} | {err} | {need, ...}
 function runActs(st, acts) {
   const msgs = [];
   for (let i = 0; i < acts.length; i++) {
@@ -425,11 +444,12 @@ function act(acts, quiet) {
 function after(msgs, quiet) {
   if (msgs.length && !quiet) toast(msgs.slice(0, 3).join(' · ') + (msgs.length > 3 ? ` (+${msgs.length - 3})` : ''));
   analysis = null; render(); requestAnalysis();
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
   if (g.phase === 'over') finishGame();
 }
 function askSide(x, options, rest) {
   pendingSide = { x, rest };
-  $('#sideTitle').textContent = (x.who === 'me' ? 'Você joga ' : 'Adversário jogou ') + nm(x.t) + ' — em qual ponta?';
+  $('#sideTitle').textContent = (x.who === 'me' ? 'Você joga ' : 'Ele jogou ') + nm(x.t) + ' — em qual ponta?';
   const box = $('#sideBtns'); box.innerHTML = '';
   for (const o of options) box.appendChild(btn(`Ponta do ${o.side === 0 ? g.L : g.R} (${o.side === 0 ? 'esquerda' : 'direita'})`, () => {
     closeModals(); const p = pendingSide; pendingSide = null;
@@ -440,12 +460,14 @@ function askSide(x, options, rest) {
   openModal('mSide');
 }
 function onHandTap(t) {
-  if (g.phase === 'setup') { act([{ type: 'remove', t }]); return; }
   if (g.phase !== 'play') return;
-  if (g.turn !== 'me') { toast('É a vez do adversário: diga a pedra dele', true); return; }
+  if (g.turn !== 'me') { toast('É a vez dele: toque na pedra que ele jogou', true); return; }
   const best = bestMove();
   const x = { type: 'play', who: 'me', t };
   if (best && best.tile === t) x.side = best.side;
+  else if (analysis && analysis.moves) { // outra pedra: usa a melhor ponta calculada para ela
+    const m = analysis.moves.find(mm => mm.tile === t); if (m) x.side = m.side;
+  }
   act([x]);
 }
 function undo() {
@@ -456,51 +478,19 @@ function finishGame() {
   const r = g.result; if (!r) return;
   if (!g.saved) {
     g.saved = true;
-    const followed = g.log.filter(e => e.k === 'play' && e.who === 'me' && e.best != null);
-    hist.unshift({ mode: g.mode, at: Date.now(), winner: r.winner, how: r.how, log: g.log, follow: followed.filter(e => e.best === e.t * 2 + e.side || (e.best >> 1) === e.t).length, mine: followed.length });
+    const mineMoves = g.log.filter(e => e.k === 'play' && e.who === 'me' && e.best != null);
+    hist.unshift({ mode: g.mode, at: Date.now(), winner: r.winner, how: r.how, follow: mineMoves.filter(e => (e.best >> 1) === e.t).length, mine: mineMoves.length });
     if (hist.length > 300) hist.length = 300;
     save(LS.hist, hist); persist();
   }
-  $('#endTitle').textContent = r.how === 'bateu' ? (r.winner === 'me' ? 'Você bateu! 🎉' : 'O adversário bateu') : 'Jogo trancado';
+  $('#endTitle').textContent = r.how === 'bateu' ? (r.winner === 'me' ? 'Você bateu! 🎉' : 'Ele bateu') : 'Jogo trancado';
   $('#endBody').innerHTML = r.how === 'trancado' ? `Seus pontos: <b>${r.mine}</b>${r.his != null ? ' · dele: <b>' + r.his + '</b>' : ''}` : '';
   const ew = $('#endWho'); ew.innerHTML = '';
   if (r.winner === '?') {
     $('#endBody').innerHTML += '<br>Quem ganhou na contagem?';
     for (const [l, w] of [['Eu', 'me'], ['Ele', 'opp'], ['Empate', 'tie']]) ew.appendChild(btn(l, () => { g.result.winner = w; hist[0].winner = w; save(LS.hist, hist); persist(); closeModals(); render(); }));
   }
-  setTimeout(() => openModal('mEnd'), 350);
-}
-
-// ---------- escolher pedra (manual) ----------
-let pickMode = null;
-function openPicker(mode) {
-  if (!g) return;
-  if (!mode) mode = g.phase === 'setup' ? 'mine' : g.phase !== 'play' ? null : g.turn === 'opp' ? 'opp' : (D.canPlay(g, g.my) ? 'me' : 'draw');
-  if (!mode) return;
-  pickMode = mode;
-  $('#pickTitle').textContent = { mine: 'Suas pedras (toque para marcar)', opp: 'Pedra que o adversário jogou', me: 'Pedra que você jogou', draw: 'Pedra que você comprou' }[mode];
-  const grid = $('#pickGrid'); grid.innerHTML = '';
-  const U = D.unknownOf(g);
-  for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) {
-    if (b < a) { grid.appendChild(document.createElement('span')); continue; }
-    const t = ID[a][b], el = document.createElement('button');
-    el.innerHTML = tileSVG(a, b, true, 40);
-    let ok = true;
-    if (mode === 'mine') { ok = !(g.table & bit(t)); if (g.my & bit(t)) el.classList.add('sel'); }
-    else if (mode === 'opp') ok = !!(U & bit(t)) && D.fits(t, g.L, g.R);
-    else if (mode === 'me') ok = !!(g.my & bit(t)) && D.fits(t, g.L, g.R);
-    else if (mode === 'draw') ok = !!(U & bit(t));
-    el.disabled = !ok;
-    el.onclick = () => {
-      if (pickMode === 'mine') { act([{ type: (g.my & bit(t)) ? 'remove' : 'add', t }], true); el.classList.toggle('sel', !!(g.my & bit(t))); if (D.pc(g.my) === MODES[g.mode].hand) closeModals(); return; }
-      closeModals();
-      if (pickMode === 'opp') act([{ type: 'play', who: 'opp', t }]);
-      else if (pickMode === 'me') onHandTap(t);
-      else if (pickMode === 'draw') act([{ type: 'draw', who: 'me', t }]);
-    };
-    grid.appendChild(el);
-  }
-  openModal('mPick');
+  setTimeout(() => openModal('mEnd'), 300);
 }
 
 // ---------- memória ----------
@@ -508,22 +498,22 @@ function openMemory() {
   if (!g) return;
   const U = D.unknownOf(g), vd = new Set(g.phase === 'play' ? D.voids(g) : []);
   let h = '<h3>Memória da partida</h3>';
-  h += '<div class="sub">Quantas pedras de cada número ainda não apareceram (nem na mesa, nem com você):</div><div class="nums" style="margin:6px 0 10px">';
+  h += '<div class="sub">Pedras de cada número que ainda não apareceram (nem na mesa, nem com você):</div><div class="nums" style="margin:6px 0 10px">';
   for (let n = 0; n < 7; n++) h += `<div class="${vd.has(n) ? 'void' : ''}"><b>${n}</b><br>${D.pc(U & D.NUM[n])}</div>`;
   h += '</div>';
-  if (vd.size) h += `<div class="sub" style="margin-bottom:8px">Contorno vermelho = o adversário <b>não tem</b> esse número (passou ou comprou nele).</div>`;
-  const pr = analysis && analysis.oppProb;
+  if (vd.size) h += `<div class="sub" style="margin-bottom:8px">Contorno vermelho = ele <b>não tem</b> esse número (passou ou comprou nele).</div>`;
+  const pr = lastProb;
   const knowsAll = g.phase !== 'setup' && g.boneCount === 0 && D.pc(U) === g.oppCount;
   if (g.phase === 'play' && (pr || knowsAll)) {
-    h += `<div class="sub">${knowsAll ? 'Pedras do adversário (o app sabe todas):' : 'Chance de cada pedra estar com o adversário:'}</div><div class="probs" style="margin:6px 0 10px">`;
+    h += `<div class="sub">${knowsAll ? 'Pedras dele (o app sabe todas):' : 'Chance de cada pedra estar com ele:'}</div><div class="probs" style="margin:6px 0 10px">`;
     const list = D.ids(U).map(t => [t, knowsAll ? 1 : pr[t] || 0]).sort((x, y) => y[1] - x[1]);
-    for (const [t, p] of list) h += `<div class="prob">${tileSVG(TILES[t][0], TILES[t][1], false, 56)}<div>${Math.round(p * 100)}%</div><div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div></div>`;
+    for (const [t, p] of list) h += `<div class="prob">${tileSVG(TILES[t][0], TILES[t][1], false, 52)}<div>${Math.round(p * 100)}%</div><div class="bar2"><i style="width:${Math.round(p * 100)}%"></i></div></div>`;
     h += '</div>';
-  } else if (g.phase === 'play') h += '<div class="sub">As chances aparecem na sua vez de jogar.</div>';
+  }
   h += '<div class="sub">Jogadas:</div><div class="log">';
   if (!g.log.length) h += '—';
   for (const e of g.log) {
-    if (e.k === 'start') h += `<div>${e.who === 'me' ? 'Você começou' : 'Adversário começou'}</div>`;
+    if (e.k === 'start') h += `<div>${e.who === 'me' ? 'Você começou' : 'Ele começou'}</div>`;
     else if (e.k === 'play') {
       const f = e.who === 'me' && e.best != null ? ((e.best >> 1) === e.t ? ' <span class="ok">✔ sugestão</span>' : ` <span class="no">(sugestão: ${nm(e.best >> 1)})</span>`) : '';
       h += `<div><b>${e.who === 'me' ? 'Você' : 'Ele'}</b> ${nm(e.t)} → pontas ${e.L}|${e.R}${f}</div>`;
@@ -540,7 +530,7 @@ function openHist() {
     const st = hist.filter(x => x.mode === k); if (!st.length) continue;
     const w = st.filter(x => x.winner === 'me').length, l = st.filter(x => x.winner === 'opp').length;
     const fm = st.reduce((s, x) => s + (x.mine || 0), 0), ff = st.reduce((s, x) => s + (x.follow || 0), 0);
-    h += `<div style="margin:8px 0"><b>${MODES[k].title}</b><div class="sub">${st.length} partidas · você ${w} × ${l} adversário${fm ? ` · seguiu a sugestão em ${Math.round(100 * ff / fm)}% das jogadas` : ''}</div></div>`;
+    h += `<div style="margin:8px 0"><b>${MODES[k].title}</b><div class="sub">${st.length} partidas · você ${w} × ${l}${fm ? ` · seguiu a sugestão em ${Math.round(100 * ff / fm)}% das jogadas` : ''}</div></div>`;
   }
   h += '<div class="log">' + hist.slice(0, 40).map(x => `<div>${new Date(x.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · ${MODES[x.mode].short} · ${x.winner === 'me' ? '<span class="ok">ganhou</span>' : x.winner === 'opp' ? '<span class="no">perdeu</span>' : 'empate'} (${x.how})</div>`).join('') + '</div>';
   h += '<div class="row"><button class="ghost" data-close>Fechar</button></div>';
@@ -550,13 +540,11 @@ function openHist() {
 // ---------- janelas ----------
 function openModal(id) { closeModals(); $('#' + id).classList.add('on'); }
 function closeModals() { document.querySelectorAll('.modal.on').forEach(m => m.classList.remove('on')); }
-function bindClose(root) { root.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { closeModals(); if (pendingSide) pendingSide = null; }); }
+function bindClose(root) { root.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { closeModals(); pendingSide = null; }); }
 bindClose(document);
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
-function goHome() { closeModals(); persist(); renderHome(); show('home'); }
 
-// ---------- voz ----------
-// Entende a frase conforme o momento da partida e devolve a lista de ações.
+// ---------- voz (opcional: segure o botão para falar) ----------
 function plan(text) {
   const p = D.parseSpeech(text);
   if (p.undo) return { special: 'undo' };
@@ -569,11 +557,11 @@ function plan(text) {
     if (!acts.length) return { err: p.incomplete ? 'Faltou um número da pedra' : 'Não entendi as pedras' };
     return { acts };
   }
-  if (g.phase !== 'play') return { err: 'A partida acabou — diga “nova partida”' };
+  if (g.phase !== 'play') return { err: 'A partida acabou' };
   let who = p.who;
   if (p.draw) {
     if (who === 'me' || (!who && g.turn === 'me')) {
-      if (!p.tiles.length) return { err: 'Diga qual pedra você comprou (ex.: “comprei seis e dois”)' };
+      if (!p.tiles.length) return { err: 'Diga qual pedra você comprou' };
       return { acts: p.tiles.map(t => ({ type: 'draw', who: 'me', t })) };
     }
     const acts = [{ type: 'draw', who: 'opp', n: p.count || 1 }];
@@ -589,7 +577,6 @@ function plan(text) {
   }
   return { err: p.incomplete ? 'Faltou um número da pedra' : 'Não entendi' };
 }
-// Tenta as alternativas do reconhecedor e fica com a primeira que faz sentido na partida
 function evaluate(alts) {
   let firstErr = null;
   for (const text of alts) {
@@ -606,73 +593,62 @@ function evaluate(alts) {
 function handleSpeech(alts) {
   if (!g || !$('#game').classList.contains('on')) return false;
   const ev = evaluate(alts);
-  $('#heard').innerHTML = '“<b>' + escapeHtml(ev.text || '') + '</b>”';
-  if (ev.err) { toast(ev.err + (ev.text ? ' (“' + ev.text + '”)' : ''), true); return false; }
+  if (ev.err) { toast(ev.err + (ev.text ? ' (“' + ev.text + '”)' : ''), true); render(); return false; }
   if (ev.pl.special === 'undo') { undo(); return true; }
   if (ev.pl.special === 'new') { newGame(); return true; }
   return act(ev.pl.acts);
 }
-const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 window.__voice = (text) => handleSpeech(Array.isArray(text) ? text : [text]); // usado nos testes
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, micOn = false, sess = 0, done = new Set(), interimTimer = null;
-function micStart() {
-  if (!SR) { toast('Este navegador não tem reconhecimento de voz. Use o Chrome (Android) ou Safari (iPhone). Use “Escolher pedra”.', true); return; }
-  micOn = true; $('#mic').classList.add('on'); $('#heard').textContent = 'Ouvindo… fale as pedras';
-  startRec();
-}
-function startRec() {
-  try { if (rec) { rec.onend = null; rec.abort(); } } catch (e) {}
-  rec = new SR(); sess++; const my = sess;
-  rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
-  rec.onresult = e => {
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const res = e.results[i], key = my + ':' + i;
-      if (done.has(key)) continue;
-      const alts = Array.from(res).map(a => a.transcript);
-      if (res.isFinal) { clearTimeout(interimTimer); done.add(key); handleSpeech(alts); }
-      else {
-        $('#heard').innerHTML = '… <b>' + escapeHtml(alts[0] || '') + '</b>';
-        // rapidez: durante a partida, se a frase já está completa e parou de mudar, executa sem esperar o "final"
-        if (g && g.phase === 'play') {
-          clearTimeout(interimTimer);
-          interimTimer = setTimeout(() => {
-            if (done.has(key)) return;
-            const t = (alts[0] || '').trim();
-            if (/\b(e|com|de|do|da|no|na|comprou|comprei|jogou|joguei)$/i.test(D.norm(t))) return;
-            const ev = evaluate(alts);
-            if (!ev.err) { done.add(key); handleSpeech(alts); }
-          }, 450);
-        }
-      }
-    }
+let rec = null, holding = false, used = false;
+function pttStart(e) {
+  e.preventDefault();
+  if (!SR) { toast('Este navegador não tem reconhecimento de voz', true); return; }
+  holding = true; used = false;
+  try { if (rec) { rec.onend = null; rec.abort(); } } catch (er) {}
+  rec = new SR(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
+  let alts = [];
+  rec.onresult = ev => {
+    const parts = [];
+    for (let i = 0; i < ev.results.length; i++) parts.push(ev.results[i]);
+    // junta tudo o que foi dito enquanto segurava; alternativas da última parte
+    const head = parts.slice(0, -1).map(r => r[0].transcript).join(' ');
+    const last = parts[parts.length - 1];
+    alts = Array.from(last).map(a => (head + ' ' + a.transcript).trim());
+    $('#prompt').innerHTML = '🎤 <b>' + (alts[0] || '').replace(/[<>&]/g, '') + '</b>';
   };
-  rec.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { micStop(); toast('Permita o uso do microfone nas configurações do navegador', true); }
-  };
-  rec.onend = () => { if (micOn && my === sess) setTimeout(() => { if (micOn && my === sess) startRec(); }, 120); };
-  try { rec.start(); } catch (e) {}
+  rec.onerror = er => { if (er.error === 'not-allowed' || er.error === 'service-not-allowed') toast('Permita o microfone nas configurações do navegador', true); };
+  rec.onend = () => { $('#btnMic').classList.remove('rec'); if (!used && alts.length) { used = true; handleSpeech(alts); } else render(); };
+  try { rec.start(); } catch (er) {}
+  $('#btnMic').classList.add('rec');
+  $('#prompt').innerHTML = '🎤 <b>Fale e solte o botão…</b>';
 }
-function micStop() { micOn = false; sess++; $('#mic').classList.remove('on'); $('#heard').textContent = 'Microfone desligado'; try { if (rec) { rec.onend = null; rec.stop(); } } catch (e) {} }
-$('#mic').onclick = () => micOn ? micStop() : micStart();
+function pttEnd() { if (!holding) return; holding = false; try { rec && rec.stop(); } catch (e) {} }
+const mic = $('#btnMic');
+mic.addEventListener('pointerdown', pttStart);
+mic.addEventListener('pointerup', pttEnd); mic.addEventListener('pointercancel', pttEnd); mic.addEventListener('pointerleave', pttEnd);
+mic.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- botões ----------
 $('#btnBack').onclick = goHome;
 $('#btnUndo').onclick = undo;
 $('#btnMenu').onclick = () => openModal('mMenu');
 $('#btnNew').onclick = () => newGame();
-$('#btnSwitch').onclick = goHome;
-$('#btnHelp').onclick = $('#btnHelp2').onclick = () => openModal('mHelp');
-$('#btnHist').onclick = openHist;
-$('#btnPick').onclick = () => openPicker();
 $('#btnMem').onclick = openMemory;
+$('#btnSwitch').onclick = goHome;
+$('#btnHelp').onclick = () => openModal('mHelp');
+$('#btnHist').onclick = openHist;
 $('#btnEndNew').onclick = () => newGame();
 $('#btnEndSwitch').onclick = goHome;
+function micLabel() { $('#btnMicOpt').textContent = 'Microfone: ' + (micEnabled ? 'ligado' : 'desligado'); }
+$('#btnMicOpt').onclick = () => { micEnabled = !micEnabled; save('dom.mic', micEnabled); micLabel(); render(); };
+micLabel();
+window.addEventListener('resize', render);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 
 // ---------- tema (automático = segue o modo escuro do celular) ----------
-const THEMES = ['auto', 'night', 'day'], TNAME = { auto: 'automático', night: 'noturno', day: 'claro (mesa verde)' };
+const THEMES = ['auto', 'night', 'day'], TNAME = { auto: 'automático', night: 'noturno', day: 'claro' };
 let theme = load('dom.theme', 'auto');
 const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function applyTheme() {
@@ -682,9 +658,8 @@ function applyTheme() {
   $('#btnTheme').textContent = 'Tema: ' + TNAME[theme];
   $('#btnTheme2').textContent = night ? '☀️' : '🌙';
 }
-function cycleTheme() { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; save('dom.theme', theme); applyTheme(); toast('Tema ' + TNAME[theme]); }
-$('#btnTheme').onclick = cycleTheme;
-$('#btnTheme2').onclick = () => { const night = document.documentElement.classList.contains('night'); theme = night ? 'day' : 'night'; save('dom.theme', theme); applyTheme(); toast('Tema ' + TNAME[theme]); };
+$('#btnTheme').onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; save('dom.theme', theme); applyTheme(); };
+$('#btnTheme2').onclick = () => { theme = document.documentElement.classList.contains('night') ? 'day' : 'night'; save('dom.theme', theme); applyTheme(); };
 if (mq) (mq.addEventListener ? mq.addEventListener('change', applyTheme) : mq.addListener(applyTheme));
 applyTheme();
 
