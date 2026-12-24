@@ -293,13 +293,13 @@ function requestAnalysis() {
   if (!D.genMoves(inp.my, inp.L, inp.R).length) { analysis = { moves: [], action: MODES[g.mode].draw && g.boneCount > 0 ? 'draw' : 'pass' }; analyzing = false; render(); return; }
   if (cache[key]) { analysis = expand(cache[key]); analysis.fromMemory = true; lastProb = analysis.oppProb; analyzing = false; render(); return; }
   lastKey = key; analyzing = true; analysis = null; render();
-  const opts = { timeMs: g.mode === 's14' ? (g.table ? 1200 : 1800) : (g.table ? 550 : 900) };
+  const opts = { timeMs: g.mode === 's14' ? (g.table ? 1200 : 1800) : (g.table ? 550 : 900), trapMs: 1500 };
   const id = ++reqId;
   if (worker) worker.postMessage({ id, inp, opts });
   else setTimeout(() => onAnalysis(id, D.analyze(inp, opts)), 10);
 }
-function compact(r) { return { m: r.moves.map(x => [x.mv, +x.mean.toFixed(2), +x.win.toFixed(3), x.bound ? 1 : 0]), e: r.exact ? 1 : 0, s: r.samples, p: r.oppProb.map(x => +x.toFixed(2)) }; }
-function expand(c) { return { moves: c.m.map(([mv, mean, win, bd]) => ({ mv, tile: mv >> 1, side: mv & 1, mean, win, bound: !!bd })), exact: !!c.e, samples: c.s, oppProb: c.p }; }
+function compact(r) { return { m: r.moves.map(x => [x.mv, +x.mean.toFixed(2), +x.win.toFixed(3), x.bound ? 1 : 0]), e: r.exact ? 1 : 0, s: r.samples, p: r.oppProb.map(x => +x.toFixed(2)), t: r.trap || null }; }
+function expand(c) { return { moves: c.m.map(([mv, mean, win, bd]) => ({ mv, tile: mv >> 1, side: mv & 1, mean, win, bound: !!bd })), exact: !!c.e, samples: c.s, oppProb: c.p, trap: c.t || null }; }
 function onAnalysis(id, r) {
   if (id !== reqId) return;
   analyzing = false; analysis = r; if (r.oppProb && r.samples) lastProb = r.oppProb;
@@ -582,8 +582,9 @@ function drawState(best, U) {
     const how = analysis.exact ? 'exato' : analysis.samples ? analysis.samples + ' simulações' : '';
     const le = [...g.log].reverse().find(e => e.who === 'opp');
     const his = le ? (le.k === 'play' ? `Ele: ${nm(le.t)} · ` : le.k === 'pass' ? 'Ele passou · ' : '') : '';
+    const trap = analysis.trap && analysis.trap.chance != null ? ` · <b style="color:#ff8a65">armadilha ${Math.round(analysis.trap.chance * 100)}%</b>` : '';
     const sty = analysis.exploit && analysis.style ? ' · robô: ' + ['', 'pesada', 'carroça'][analysis.style.indexOf(Math.max(...analysis.style))] : '';
-    pr.innerHTML = `${his}Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${sty}${analysis.fromMemory ? ' · memória' : ''}</span>`;
+    pr.innerHTML = `${his}Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${trap}${sty}${analysis.fromMemory ? ' · memória' : ''}</span>`;
   }
   const winOf = {}; if (analysis && analysis.moves) for (const m of analysis.moves) if (!(m.tile in winOf)) winOf[m.tile] = m;
   const items = mine.map(t => {

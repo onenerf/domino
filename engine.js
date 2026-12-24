@@ -114,6 +114,20 @@ Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth, o)
     }
     best = TT.b[slot];
   }
+  if (this.eps && o === 1) { // armadilha: ele joga o melhor, mas erra (jogada qualquer) com chance eps
+    let mx = -INF, sum = 0;
+    for (const mv of moves) {
+      const t = mv >> 1, nh = h0 & ~bit(t);
+      let v;
+      if (!nh) v = this.won(pipsOf(h1));
+      else { const en = applyEnds(L, R, mv); v = -this.search(h1, nh, en[0], en[1], 0, bp, -INF, INF, depth - 1, 0); }
+      if (this.aborted) return 0;
+      if (v > mx) mx = v; sum += v;
+    }
+    const bv = (1 - this.eps) * mx + this.eps * sum / moves.length;
+    TT.k1[slot] = k1; TT.k2[slot] = k2; TT.k3[slot] = k3; TT.v[slot] = bv; TT.d[slot] = depth > 127 ? 127 : depth; TT.f[slot] = 0; TT.b[slot] = -1;
+    return bv;
+  }
   if (this.pw && o === 1) { // vez dele, com estilo conhecido: mistura "joga o melhor" com o estilo dele
     let mx = -INF, b1 = -INF, s1 = -INF, b2 = -INF, s2 = -INF;
     let list = moves;
@@ -390,8 +404,71 @@ function analyze(inp, opts) {
   res.moves = st.map(s => ({ mv: s.mv, tile: s.mv >> 1, side: s.mv & 1, bound: !!s.bound, mean: s.n ? s.sum / s.n : 0, win: s.n ? s.win / s.n : 0, lose: s.n ? s.lose / s.n : 0, n: s.n }))
     .sort(opts.byWin ? (a, b) => (b.win - b.lose) - (a.win - a.lose) || b.mean - a.mean || PIPS[b.tile] - PIPS[a.tile]
                      : (a, b) => b.mean - a.mean || b.win - a.win || PIPS[b.tile] - PIPS[a.tile]);
+  // modo armadilha: mão perdida (ou empatada) com cálculo exato → entre as jogadas de melhor resultado,
+  // escolhe a que deixa mais respostas erradas para ele (respostas que dão vitória/empate para mim)
+  if (perfect && res.exact && !opts.noTrap && res.moves.length > 1 && res.moves[0].mean <= 0) {
+    const dl = Date.now() + (opts.trapMs || Math.max(600, timeMs));
+    const tr = trapSearch(inp, inp.unknown, res.moves, dl, opts.trapEps || 0.1) || trapRank(inp, inp.unknown, res.moves, dl);
+    if (tr) res.trap = tr;
+  }
   res.ms = Date.now() - t0;
   return res;
+}
+function signOf(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
+// resultado exato (ganhar 1 / empatar 0 / perder -1) para quem joga com h0
+function exactSign(h0, h1, L, R, deadline, ps) {
+  const mv = genMoves(h0, L, R);
+  if (!mv.length) {
+    if (ps) { const a = pipsOf(h0), b = pipsOf(h1); return a < b ? 1 : a > b ? -1 : 0; }
+    const v = exactSign(h1, h0, L, R, deadline, 1); return v == null ? null : -v;
+  }
+  const c = new Solver([], false, true); c.deadline = deadline;
+  const r = c.root(h0, h1, L, R, mv, false);
+  if (!r.vals || !r.exact) return null;
+  return signOf(Math.max(...r.vals));
+}
+// armadilha olhando a partida inteira: chance de virar o resultado se ele errar em qualquer vez dele
+function trapSearch(inp, hm, moves, deadline, eps) {
+  const bestS = signOf(moves[0].mean);
+  const cand = moves.filter(m => signOf(m.mean) === bestS);
+  if (cand.length < 2) return null;
+  const sv = new Solver([], false, true); sv.eps = eps; sv.deadline = deadline;
+  const r = sv.root(inp.my, hm, inp.L, inp.R, cand.map(m => m.mv), false);
+  if (!r.vals || !r.exact) return null;
+  const ev = new Map(r.order.map((m, i) => [m, r.vals[i]]));
+  const ord = cand.slice().sort((a, b) => ev.get(b.mv) - ev.get(a.mv) || b.mean - a.mean);
+  const base = WIN * bestS; // valor sem erro dele
+  const gain = (ev.get(ord[0].mv) - base) / (2 * WIN); // ~ chance a mais de virar o resultado
+  if (gain <= 0.001) return null;
+  ord.forEach(m => m.trapEv = ev.get(m.mv));
+  const rest = moves.filter(m => !cand.includes(m));
+  moves.splice(0, moves.length, ...ord, ...rest);
+  return { chance: Math.min(1, Math.max(0, (ev.get(ord[0].mv) + WIN) / (2 * WIN))), full: true };
+}
+function trapRank(inp, hm, moves, deadline) {
+  const bestS = signOf(moves[0].mean);
+  const cand = moves.filter(m => signOf(m.mean) === bestS);
+  if (cand.length < 2 && bestS === 0) return null;
+  for (const m of cand) {
+    const t = m.tile, nh = inp.my & ~bit(t), en = applyEnds(inp.L, inp.R, m.mv);
+    const rep = genMoves(hm, en[0], en[1]);
+    let good = 0, n = 0;
+    if (!rep.length) { m.trap = { good: 0, n: 0 }; continue; } // ele passa: sem chance de erro agora
+    for (const r of rep) {
+      const ht = hm & ~bit(r >> 1); let v;
+      if (!ht) v = -1; // ele bate
+      else { const e2 = applyEnds(en[0], en[1], r); v = exactSign(nh, ht, e2[0], e2[1], deadline, 0); }
+      if (v == null) return null; // sem tempo: fica com a escolha normal
+      n++; if (v > bestS) good++;
+    }
+    m.trap = { good, n };
+  }
+  const sc = m => m.trap && m.trap.n ? m.trap.good / m.trap.n : 0;
+  const ord = cand.slice().sort((a, b) => sc(b) - sc(a) || (b.trap ? b.trap.good : 0) - (a.trap ? a.trap.good : 0) || b.mean - a.mean);
+  if (sc(ord[0]) === 0) return null; // nenhuma armadilha: fica com a escolha normal (perder por menos)
+  const rest = moves.filter(m => !cand.includes(m));
+  moves.splice(0, moves.length, ...ord, ...rest);
+  return { good: ord[0].trap.good, n: ord[0].trap.n };
 }
 
 // ---------- partida (o que o app sabe) ----------

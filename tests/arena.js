@@ -34,7 +34,8 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
   const br = rnd(seed * 31 + 7);
   let n = 0, ms = 0;
   const opts = { timeMs, seed: seed * 7 + 1 };
-  if (variant === 'base' || variant === 'base500') opts.noModel = true; if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.noModel = true; opts.byWin = true; }
+  if (variant === 'base' || variant === 'base500' || variant === 'semtrap') opts.noModel = true;
+  if (variant === 'semtrap') opts.noTrap = true; if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.noModel = true; opts.byWin = true; }
   while (g.phase === 'play') {
     if (g.turn === 'me') {
       const mv = D.genMoves(g.my, g.L, g.R).filter(m => g.L >= 0 || (D.openingMask(g, 'me') >> (m >> 1)) & 1);
@@ -54,9 +55,12 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
     } else {
       let m;
       if (g.L < 0 && oD >= 0) m = D.ID[oD][oD] * 2 + 1;
-      else if (style === 'motor') {
+      else if (style === 'quase' && br() < 0.1) { // joga perfeito, mas erra (jogada qualquer) 1 em cada 10
+        const mv = D.genMoves(g2.my, g2.L, g2.R); m = mv.length ? mv[(br() * mv.length) | 0] : null;
+      }
+      else if (style === 'motor' || style === 'quase') {
         const mv = D.genMoves(g2.my, g2.L, g2.R);
-        if (mv.length) { const inp2 = D.engineInput(g2); const res = D.analyze(inp2, { timeMs, seed: seed * 1000 + 500 + n, noModel: true }); m = res.moves[0].mv; }
+        if (mv.length) { const inp2 = D.engineInput(g2); const res = D.analyze(inp2, { timeMs, seed: seed * 1000 + 500 + n, noModel: true, noTrap: true }); m = res.moves[0].mv; }
         else m = null;
       } else m = botMove(style, op, g.L, g.R, br);
       if (m == null) {
