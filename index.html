@@ -105,6 +105,9 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 .ttab .tc.off{opacity:.1}
 .ttab .tc.alt{background:rgba(120,170,255,.28)}
 .ttab .tc.alt.on{background:var(--gold)}
+.sidebtn{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-height:72px}
+.sidebtn .big{font-size:24px;font-weight:800}
+.sidebtn .m{font-size:12px;opacity:.8}
 #actions{flex:none;display:flex;gap:6px;margin-top:2px}
 #actions:empty{display:none}
 #actions button{flex:1;min-height:44px;font-weight:600}
@@ -1265,6 +1268,10 @@ function drawState(best, U) {
     cand.sort((x, y) => (g.L < 0 && g.startDouble ? (D.isDouble(y) - D.isDouble(x)) : 0) || p(y) - p(x) || D.PIPS[y] - D.PIPS[x]);
     for (const t of cand) {
       const op = D.sideOptions(g, t);
+      if (op.length > 1) { // encaixa nas duas pontas: uma pedra só; o toque pergunta a ponta
+        items.push({ t, a: TILES[t][0], b: TILES[t][1], label: '2 pontas', on: () => act([{ type: 'play', who: 'opp', t }]) });
+        continue;
+      }
       for (const o of op) {
         // mostra a pedra já virada para a ponta onde encaixa
         const [a, b] = TILES[t];
@@ -1424,11 +1431,16 @@ function after(msgs, quiet) {
   if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
   if (g.phase === 'over') finishGame();
 }
+function sideBtn(o, fn) {
+  const b = document.createElement('button'); b.className = 'gold sidebtn';
+  b.innerHTML = `<span class="big">No ${o.side === 0 ? g.L : g.R}</span><span class="m">pontas ficam ${o.ends[0]} e ${o.ends[1]}</span>`;
+  b.onclick = fn; return b;
+}
 function askSide(x, options, rest) {
   pendingSide = { x, rest };
-  $('#sideTitle').textContent = (x.who === 'me' ? 'Você joga ' : 'Ele jogou ') + nm(x.t) + ' — em qual ponta?';
+  $('#sideTitle').innerHTML = (x.who === 'me' ? 'Você joga ' : 'Ele jogou ') + `<b>${nm(x.t)}</b> em qual ponta?`;
   const box = $('#sideBtns'); box.innerHTML = '';
-  for (const o of options) box.appendChild(btn(`Ponta do ${o.side === 0 ? g.L : g.R} (${o.side === 0 ? 'esquerda' : 'direita'})`, () => {
+  for (const o of options) box.appendChild(sideBtn(o, () => {
     closeModals(); const p = pendingSide; pendingSide = null;
     const st = D.clone(g), r = runActs(st, [Object.assign({}, p.x, { side: o.side, sideNum: null })].concat(p.rest));
     if (r.err) { toast(r.err, true); return; }
