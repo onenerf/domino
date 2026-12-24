@@ -87,6 +87,13 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 .key i{font-style:normal;font-weight:800;font-size:13px;line-height:1}
 .key.first{background:var(--gold);color:#222}
 .key:disabled{opacity:.22}
+.ttab{display:grid;justify-content:center;align-content:center;margin:auto}
+.ttab .tc{padding:2px;min-width:0;min-height:0;border:0;border-radius:7px;background:none;opacity:.38;line-height:0}
+.ttab .tc svg{display:block}
+.ttab .tc.on{opacity:1;background:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.ttab .tc.off{opacity:.1}
+.ttab .tc.alt{background:rgba(120,170,255,.28)}
+.ttab .tc.alt.on{background:var(--gold)}
 #actions{flex:none;display:flex;gap:6px;margin-top:2px}
 #actions:empty{display:none}
 #actions button{flex:1;min-height:44px;font-weight:600}
@@ -130,7 +137,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
   <div class="modes" id="modes"></div>
   <div class="tip">
     <b>Como jogar (tudo por toque):</b><br>
-    1. Marque suas pedras no teclado: toque os 2 números de cada uma (5 e 3 = 5-3; carroça = o mesmo número 2 vezes). Depois “Eu começo” ou “Ele começa”.<br>
+    1. Marque suas pedras na tabela: cada pedra tem lugar fixo (linha = número menor, coluna = maior). Toque cada uma; tocar de novo tira. Depois “Eu começo” ou “Ele começa”.<br>
     2. Quando o robô jogar, toque na pedra dele: o app só mostra as que encaixam.<br>
     3. Na sua vez, jogue a pedra que está <b>pulsando</b> (toque nela aqui também).
   </div>
@@ -359,7 +366,7 @@ function fillPanel(items, vertical, opts) {
   }
 }
 // ---------- teclado de números ----------
-let kpFirst = null, gridMode = load('dom.grid', false), addOrder = [];
+let kpFirst = null, gridMode = load('dom.tabela', true), addOrder = []; // gridMode = tabela fixa (padrão)
 function halfSVG(n, w) { return `<svg width="${w}" height="${w}" viewBox="-1 -1 52 52"><rect x="0" y="0" width="50" height="50" rx="8" fill="var(--tile)" stroke="var(--tileEdge)" stroke-width="1.5"/><g fill="var(--pip)">${halfPips(n, 0, 0, 50, false)}</g></svg>`; }
 function keypad(allowed, onTile, chosen, onRemove) {
   // pedras já marcadas: numa faixa própria, fora do teclado (toque para tirar)
@@ -400,7 +407,38 @@ function keypad(allowed, onTile, chosen, onRemove) {
   // garante que cabe: diminui até não passar por cima de nada
   for (let i = 0; i < 12 && k > 16 && (kp.offsetHeight > p.clientHeight - 4 || kp.offsetWidth > p.clientWidth); i++) { k = Math.max(16, Math.floor(k * 0.88)); size(k); }
 }
-function modeToggle() { return abtn(gridMode ? '⌨ Teclado' : '▦ Grade', () => { gridMode = !gridMode; kpFirst = null; save('dom.grid', gridMode); render(); }, 'ghost'); }
+function modeToggle() { return abtn(gridMode ? '⌨ Teclado' : '▦ Tabela', () => { gridMode = !gridMode; kpFirst = null; save('dom.tabela', gridMode); render(); }, 'ghost'); }
+// Tabela fixa das 28 pedras: linha = número menor, coluna = número maior (cada pedra sempre no mesmo lugar)
+function tableGrid(sel, allowed, onTap) {
+  const p = $('#panel'); p.innerHTML = ''; p.style.gridTemplateColumns = '1fr'; p.style.gap = '0';
+  const W = p.clientWidth - 6, H = p.clientHeight - 6, gap = 4, sep = 8;
+  // dobrada: 4 linhas; à esquerda das linhas 1..3 ficam as linhas 6, 5 e 4 (fundo diferente)
+  const fit = (rows, extra) => Math.floor(Math.min((W - 6 * gap - extra) / 7 - 4, ((H - (rows - 1) * gap) / rows - 4) * 2, 92));
+  const folded = fit(4, 0) > fit(7, 0) * 1.1;
+  let w = Math.max(24, folded ? fit(4, 0) : fit(7, 0));
+  const tb = document.createElement('div'); tb.className = 'ttab' + (folded ? ' fold' : '');
+  const cols = () => `repeat(7, ${w + 4}px)`;
+  tb.style.gridTemplateColumns = cols(); tb.style.gap = gap + 'px';
+  const cell = (a, b, alt) => {
+    const t = ID[a][b], on = !!(sel & bit(t)), ok = !!(allowed & bit(t));
+    const c = document.createElement('button'); c.className = 'tc' + (on ? ' on' : '') + (ok ? '' : ' off') + (alt ? ' alt' : '');
+    c.dataset.t = t; c.innerHTML = tileSVG(a, b, false, w);
+    if (ok) tap(c, () => onTap(t, on));
+    return c;
+  };
+  const blank = () => document.createElement('span');
+  if (!folded) {
+    for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) tb.appendChild(b < a ? blank() : cell(a, b));
+  } else {
+    // linha r (1..3) tem r casas vazias à esquerda: nelas entra a linha 7-r (6, 5, 4), com fundo diferente
+    for (let r = 0; r < 4; r++) {
+      if (r) for (let b = 7 - r; b < 7; b++) tb.appendChild(cell(7 - r, b, true));
+      for (let b = r; b < 7; b++) tb.appendChild(cell(r, b));
+    }
+  }
+  p.appendChild(tb);
+  for (let i = 0; i < 10 && (tb.offsetHeight > p.clientHeight || tb.offsetWidth > p.clientWidth) && w > 20; i++) { w = Math.floor(w * 0.9); tb.style.gridTemplateColumns = cols(); tb.querySelectorAll('.tc').forEach(c => { const t = +c.dataset.t; c.innerHTML = tileSVG(TILES[t][0], TILES[t][1], false, w); }); }
+}
 
 function drawState(best, U) {
   const pr = $('#prompt'), ac = $('#actions'), M = MODES[g.mode];
@@ -410,7 +448,7 @@ function drawState(best, U) {
   if (g.phase === 'setup') {
     const k = D.pc(g.my), full = k === M.hand;
     if (full) { kpFirst = null; addOrder = []; }
-    pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>${g.startDouble ? ' <span class="m">(quem tem a maior carroça)</span>' : ''}` : kpFirst != null && !gridMode ? `Pedra ${k + 1}/${M.hand}: <b>${kpFirst} – ?</b>` : `Suas pedras: <b>${k}/${M.hand}</b>${gridMode ? '' : ' <span class="m">· 2 números por pedra</span>'}`;
+    pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>${g.startDouble ? ' <span class="m">(quem tem a maior carroça)</span>' : ''}` : kpFirst != null && !gridMode ? `Pedra ${k + 1}/${M.hand}: <b>${kpFirst} – ?</b>` : `Suas pedras: <b>${k}/${M.hand}</b> <span class="m">· ${gridMode ? 'toque cada uma (de novo tira)' : '2 números por pedra'}</span>`;
     if (full) ac.append(abtn('Eu começo', () => act([{ type: 'start', who: 'me' }]), 'gold'), abtn('Ele começa', () => act([{ type: 'start', who: 'opp' }]), 'gold'));
     else {
       if (!gridMode && (kpFirst != null || addOrder.length)) ac.append(abtn('⌫ Apagar', () => {
@@ -430,13 +468,7 @@ function drawState(best, U) {
       }, chosen, t => { act([{ type: 'remove', t }], true); });
       return;
     }
-    const items = [];
-    for (let t = 0; t < 28; t++) {
-      const sel = !!(g.my & bit(t));
-      if (full && !sel) continue; // completo: mostra só as suas (toque para tirar)
-      items.push({ a: TILES[t][0], b: TILES[t][1], cls: sel ? 'sel' : '', on: () => act([{ type: sel ? 'remove' : 'add', t }], true) });
-    }
-    fillPanel(items, false);
+    tableGrid(g.my, full ? g.my : D.ALL, (t, on) => act([{ type: on ? 'remove' : 'add', t }], true));
     return;
   }
   // --- fim ---
@@ -482,7 +514,7 @@ function drawState(best, U) {
       pr.innerHTML = kpFirst != null && !gridMode ? `Comprou: <b>${kpFirst} – ?</b>` : `<b>Sem pedra:</b> compre e marque a que veio`;
       ac.append(modeToggle());
       if (!gridMode) keypad(U, t => act([{ type: 'draw', who: 'me', t }]), null, null);
-      else fillPanel(D.ids(U).map(t => ({ a: TILES[t][0], b: TILES[t][1], on: () => act([{ type: 'draw', who: 'me', t }]) })), false, { maxW: 80 });
+      else tableGrid(0, U, t => act([{ type: 'draw', who: 'me', t }]));
     } else {
       pr.innerHTML = `<b>Sem pedra para jogar: passe</b>`;
       ac.append(abtn('Passei', () => act([{ type: 'pass', who: 'me' }]), 'gold'));

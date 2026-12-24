@@ -8,6 +8,7 @@ const shots = process.argv[2];
   for (const [w, h] of [[300, 440], [390, 290], [670, 300], [500, 230], [360, 200], [390, 844]]) {
     const p = await b.newPage({ viewport: { width: w, height: h } });
     await p.goto('file://' + path.join(__dirname, '..', 'index.html'));
+    await p.evaluate(() => localStorage.setItem('dom.tabela', 'false')); await p.reload();
     await p.click('text=Dominó 7 sem puxar');
     const key = async n => { await p.click(`#panel .key >> nth=${n}`); await p.waitForTimeout(25); };
     await key(6); await key(6); await key(3); await key(3); await key(5); await key(2);
