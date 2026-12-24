@@ -9,7 +9,7 @@ const shots = process.argv[2];
   await p.goto('file://' + path.join(__dirname, '..', 'index.html'));
   await p.click('text=Dominó 7 sem puxar');
   const key = async n => { await p.click(`#panel .key >> nth=${n}`); await p.waitForTimeout(25); };
-  for (const [a, c] of [[0,0],[0,1],[1,1],[0,2],[1,2],[2,2],[0,3]]) { await p.click(`#panel .tc[data-t="${await p.evaluate(([a, c]) => Domino.ID[a][c], [a, c])}"]`); await p.waitForTimeout(25); }
+  for (const [a, c] of [[0,0],[0,1],[1,1],[0,2],[1,2],[2,2],[0,3]]) { await key(a); await key(c); }
   await p.click('#actions button:has-text("Ele começa")'); await p.waitForTimeout(60);
   const tapHis = async (a, c) => { await p.waitForTimeout(60); await p.click(`#panel .tb[data-t="${await p.evaluate(([a, c]) => Domino.ID[a][c], [a, c])}"]`); await p.waitForTimeout(80); };
   await tapHis(6, 6);
