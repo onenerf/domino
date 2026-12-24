@@ -13,6 +13,10 @@ A tela se ajusta ao espaço: funciona em tela dividida, mesmo bem pequena. Micro
   “carroça de cinco”, “bucha de branco”, “53”, “sena e quina”, “meia” (= 6) e “no cinco” / “na esquerda” para escolher a ponta.
 - Motor: sorteia centenas de mãos possíveis do adversário (respeitando os números em que ele passou ou comprou)
   e calcula cada uma até o fim da partida; no 14 sem puxar o app sabe as pedras dele e calcula exato.
+- Estilo do adversário: as mãos possíveis ganham peso pelo quanto explicam as escolhas dele, e o app aprende
+  entre partidas se ele joga a pedra mais pesada, carroça primeiro ou sem padrão. Com um estilo previsível
+  (acima de 60%), a busca conta com os erros dele; sem padrão, supõe que ele joga o melhor.
+- Saída pela maior carroça (regra do site), com opção no menu.
 - Memória: partidas, histórico e jogadas já calculadas ficam guardados no aparelho.
 
 ## Instalar no celular
@@ -23,4 +27,6 @@ A tela se ajusta ao espaço: funciona em tela dividida, mesmo bem pequena. Micro
 ## Código
 `index.html` (app gerado, arquivo único) · `engine.js` (motor) · `src/index.src.html` (interface) · `tests/`.
 Gerar: `node build.js`. Testes: `node tests/parse.js` · `node tests/rules.js` · `node tests/ui.js` (Playwright) ·
-`node tests/selfplay.js 100 300` (motor contra jogador guloso).
+`node tests/selfplay.js 100 300` (motor contra jogador guloso) ·
+`node tests/arena.js s7 pesada 400 100` (motor contra robôs de estilos diferentes, em 4 processos) ·
+`node tests/compare.js s7 pesada 1200 100 base aprende` (duas versões nas mesmas mãos).

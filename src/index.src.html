@@ -225,6 +225,8 @@ function fitGrid(n, W, H, ar, gap, maxW, labelH) {
 // ---------- estado ----------
 let games = load(LS.games, {}), hist = load(LS.hist, []), cache = load(LS.cache, {});
 let cur = null, g = null, undoStack = {}, analysis = null, pendingSide = null, analyzing = false, lastProb = null;
+let styleState = load('dom.style', null); // estilo do adversário aprendido entre partidas
+const STYLE_NAMES = ['joga bem / sem padrão', 'joga a pedra mais pesada', 'joga carroça primeiro'];
 let micEnabled = load('dom.mic', true), startRule = load('dom.startRule', true);
 const stacks = m => (undoStack[m] = undoStack[m] || []);
 function persist() { if (cur) games[cur] = g; save(LS.games, games); save(LS.last, cur); }
@@ -263,7 +265,8 @@ function keyOf(inp) { return cur + '|' + [inp.my, inp.unknown, inp.oppCount, inp
 let lastKey = null;
 function requestAnalysis() {
   if (!g || g.phase !== 'play' || g.turn !== 'me') { analyzing = false; reqId++; return; }
-  const inp = D.engineInput(g), key = keyOf(inp);
+  const inp = D.engineInput(g); inp.model = D.stylePrior(styleState);
+  const key = keyOf(inp) + '|' + inp.model.map(x => x.toFixed(1)).join('/');
   if (!D.genMoves(inp.my, inp.L, inp.R).length) { analysis = { moves: [], action: MODES[g.mode].draw && g.boneCount > 0 ? 'draw' : 'pass' }; analyzing = false; render(); return; }
   if (cache[key]) { analysis = expand(cache[key]); analysis.fromMemory = true; lastProb = analysis.oppProb; analyzing = false; render(); return; }
   lastKey = key; analyzing = true; analysis = null; render();
@@ -492,7 +495,8 @@ function drawState(best, U) {
     const how = analysis.exact ? 'exato' : analysis.samples ? analysis.samples + ' simulações' : '';
     const le = [...g.log].reverse().find(e => e.who === 'opp');
     const his = le ? (le.k === 'play' ? `Ele: ${nm(le.t)} · ` : le.k === 'pass' ? 'Ele passou · ' : '') : '';
-    pr.innerHTML = `${his}Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${analysis.fromMemory ? ' · memória' : ''}</span>`;
+    const sty = analysis.exploit && analysis.style ? ' · robô: ' + ['', 'pesada', 'carroça'][analysis.style.indexOf(Math.max(...analysis.style))] : '';
+    pr.innerHTML = `${his}Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${sty}${analysis.fromMemory ? ' · memória' : ''}</span>`;
   }
   const winOf = {}; if (analysis && analysis.moves) for (const m of analysis.moves) if (!(m.tile in winOf)) winOf[m.tile] = m;
   const items = mine.map(t => {
@@ -620,6 +624,7 @@ function finishGame() {
   const r = g.result; if (!r) return;
   if (!g.saved) {
     g.saved = true;
+    try { const ev = D.styleEvidence(D.engineInput(g), 600); if (ev) { styleState = D.styleUpdate(styleState, ev); save('dom.style', styleState); } } catch (e) {}
     const mineMoves = g.log.filter(e => e.k === 'play' && e.who === 'me' && e.best != null);
     hist.unshift({ mode: g.mode, at: Date.now(), winner: r.winner, how: r.how, follow: mineMoves.filter(e => (e.best >> 1) === e.t).length, mine: mineMoves.length });
     if (hist.length > 300) hist.length = 300;
@@ -652,6 +657,10 @@ function openMemory() {
     for (const [t, p] of list) h += `<div class="prob">${tileSVG(TILES[t][0], TILES[t][1], false, 52)}<div>${Math.round(p * 100)}%</div><div class="bar2"><i style="width:${Math.round(p * 100)}%"></i></div></div>`;
     h += '</div>';
   }
+  const sp = D.stylePrior(styleState), ns = styleState ? styleState.n : 0;
+  h += `<div class="sub">Estilo do adversário (aprendido em ${ns} partida${ns === 1 ? '' : 's'}):</div><div style="margin:6px 0 10px">`;
+  sp.forEach((p, k) => { h += `<div style="display:flex;gap:8px;align-items:center;font-size:13px"><span style="flex:1">${STYLE_NAMES[k]}</span><b>${Math.round(p * 100)}%</b></div><div class="bar2"><i style="width:${Math.round(p * 100)}%"></i></div>`; });
+  h += `<div class="sub" style="margin-top:4px">Quando um estilo passa de 60%, o motor joga contando com os erros dele.</div><div class="row"><button class="ghost" id="btnForgetStyle">Esquecer estilo</button></div></div>`;
   h += '<div class="sub">Jogadas:</div><div class="log">';
   if (!g.log.length) h += '—';
   for (const e of g.log) {
@@ -664,6 +673,7 @@ function openMemory() {
   }
   h += `</div><div class="sub" style="margin-top:8px">Jogadas já calculadas guardadas no aparelho: ${Object.keys(cache).length}</div><div class="row"><button class="ghost" data-close>Fechar</button></div>`;
   $('#memBody').innerHTML = h; bindClose($('#memBody')); openModal('mMem');
+  const fs = $('#btnForgetStyle'); if (fs) fs.onclick = () => { styleState = null; save('dom.style', null); analysis = null; requestAnalysis(); openMemory(); toast('Estilo esquecido'); };
 }
 function openHist() {
   let h = '<h3>Partidas anteriores</h3>';

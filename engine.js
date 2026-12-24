@@ -80,7 +80,7 @@ Solver.prototype.order = function (moves, h0, h1, L, R, best) {
   return idx.map(i => moves[i]);
 };
 // valor do ponto de vista de quem joga (h0); busca com janela nula nos lances seguintes (PVS)
-Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth) {
+Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth, o) {
   if ((++this.nodes & 1023) === 0 && Date.now() > this.deadline) this.aborted = true;
   if (this.aborted) return 0;
   let moves = genMoves(h0, L, R);
@@ -91,14 +91,14 @@ Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth) {
     }
     if (!moves.length) {
       if (ps >= 1) return this.blocked(h0, h1);
-      return -this.search(h1, h0, L, R, ps + 1, bp, -beta, -alpha, depth);
+      return -this.search(h1, h0, L, R, ps + 1, bp, -beta, -alpha, depth, o ^ 1);
     }
   }
   if (moves.length === 1 && depth > 0) { // lance forçado: não gasta profundidade
     const mv = moves[0], nh = h0 & ~bit(mv >> 1);
     if (!nh) return this.won(pipsOf(h1));
     const en = applyEnds(L, R, mv);
-    return -this.search(h1, nh, en[0], en[1], 0, bp, -beta, -alpha, depth);
+    return -this.search(h1, nh, en[0], en[1], 0, bp, -beta, -alpha, depth, o ^ 1);
   }
   if (depth <= 0) { this.cut = true; return this.heur(h0, h1); }
   const lo = L < R ? L : R, hi = L < R ? R : L;
@@ -114,6 +114,32 @@ Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth) {
     }
     best = TT.b[slot];
   }
+  if (this.pw && o === 1) { // vez dele, com estilo conhecido: mistura "joga o melhor" com o estilo dele
+    let mx = -INF, b1 = -INF, s1 = -INF, b2 = -INF, s2 = -INF;
+    let list = moves;
+    if (this.pw[0] < 0.05) { // estilo quase certo: só as jogadas que o estilo faria (empates: todas)
+      let m1 = -INF, m2 = -INF;
+      for (const mv of moves) { const t = mv >> 1; m1 = Math.max(m1, polScore(1, t)); m2 = Math.max(m2, polScore(2, t)); }
+      list = moves.filter(mv => (this.pw[1] >= 0.05 && polScore(1, mv >> 1) === m1) || (this.pw[2] >= 0.05 && polScore(2, mv >> 1) === m2));
+    }
+    for (const mv of list) {
+      const t = mv >> 1, nh = h0 & ~bit(t);
+      let v;
+      if (!nh) v = this.won(pipsOf(h1));
+      else { const en = applyEnds(L, R, mv); v = -this.search(h1, nh, en[0], en[1], 0, bp, -INF, INF, depth - 1, 0); }
+      if (this.aborted) return 0;
+      if (v > mx) mx = v;
+      const p1 = polScore(1, t), p2 = polScore(2, t);
+      if (p1 > s1 || (p1 === s1 && v > b1)) { s1 = p1; b1 = v; }
+      if (p2 > s2 || (p2 === s2 && v > b2)) { s2 = p2; b2 = v; }
+    }
+    const pw = this.pw;
+    // jogada que o estilo faria (empate: a melhor para ele); estilo fora da lista conta como "joga bem"
+    if (b1 === -INF) b1 = mx; if (b2 === -INF) b2 = mx;
+    const bv = list === moves ? pw[0] * mx + pw[1] * b1 + pw[2] * b2 : (pw[1] * b1 + pw[2] * b2 + pw[0] * mx) / (pw[0] + pw[1] + pw[2]);
+    TT.k1[slot] = k1; TT.k2[slot] = k2; TT.k3[slot] = k3; TT.v[slot] = bv; TT.d[slot] = depth > 127 ? 127 : depth; TT.f[slot] = 0; TT.b[slot] = -1;
+    return bv;
+  }
   const a0 = alpha;
   let bv = -INF, bm = -1, first = true;
   for (const mv of this.order(moves, h0, h1, L, R, best)) {
@@ -122,10 +148,10 @@ Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth) {
     if (!nh) v = this.won(pipsOf(h1));
     else {
       const en = applyEnds(L, R, mv);
-      if (first) v = -this.search(h1, nh, en[0], en[1], 0, bp, -beta, -alpha, depth - 1);
+      if (first) v = -this.search(h1, nh, en[0], en[1], 0, bp, -beta, -alpha, depth - 1, o ^ 1);
       else {
-        v = -this.search(h1, nh, en[0], en[1], 0, bp, -alpha - 0.25, -alpha, depth - 1);
-        if (v > alpha && v < beta && !this.aborted) v = -this.search(h1, nh, en[0], en[1], 0, bp, -beta, -alpha, depth - 1);
+        v = -this.search(h1, nh, en[0], en[1], 0, bp, -alpha - 0.25, -alpha, depth - 1, o ^ 1);
+        if (v > alpha && v < beta && !this.aborted) v = -this.search(h1, nh, en[0], en[1], 0, bp, -beta, -alpha, depth - 1, o ^ 1);
       }
     }
     if (this.aborted) return 0;
@@ -154,9 +180,9 @@ Solver.prototype.root = function (h0, h1, L, R, moves, onlyBest) {
       else {
         const en = applyEnds(L, R, mv);
         if (onlyBest && alpha > -INF) {
-          v = -this.search(h1, nh, en[0], en[1], 0, 0, -alpha - 0.25, -alpha, d - 1);
-          if (v > alpha && !this.aborted) v = -this.search(h1, nh, en[0], en[1], 0, 0, -INF, -alpha, d - 1);
-        } else v = -this.search(h1, nh, en[0], en[1], 0, 0, -INF, INF, d - 1);
+          v = -this.search(h1, nh, en[0], en[1], 0, 0, -alpha - 0.25, -alpha, d - 1, 1);
+          if (v > alpha && !this.aborted) v = -this.search(h1, nh, en[0], en[1], 0, 0, -INF, -alpha, d - 1, 1);
+        } else v = -this.search(h1, nh, en[0], en[1], 0, 0, -INF, INF, d - 1, 1);
       }
       if (this.aborted) break;
       vals.push(v); if (v > alpha) alpha = v;
@@ -201,12 +227,12 @@ function sampleWorld(U, oppCount, boneCount, events, rnd) {
 
 // Informação perfeita (14 sem puxar, ou monte vazio sem pedras dormindo): o app sabe tudo.
 // 1º resolve só ganhar/perder (rápido); 2º, com o tempo que sobra, a maior vitória (ou menor derrota).
-function solvePerfect(inp, hm, moves, deadline) {
-  const c = new Solver([], false, true);
+function solvePerfect(inp, hm, moves, deadline, pw) {
+  const c = new Solver([], false, true); c.pw = pw;
   c.deadline = Math.min(deadline, Date.now() + Math.max(50, (deadline - Date.now()) * 0.6));
   const rc = c.root(inp.my, hm, inp.L, inp.R, moves, false);
   if (!rc.vals) return rc;
-  const f = new Solver([], false, false); f.deadline = deadline;
+  const f = new Solver([], false, false); f.deadline = deadline; f.pw = pw;
   // melhores (pelo grosso) primeiro
   const ord = rc.order.map((m, i) => [m, rc.vals[i]]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const rf = f.root(inp.my, hm, inp.L, inp.R, ord, true);
@@ -219,7 +245,66 @@ function solvePerfect(inp, hm, moves, deadline) {
   return rc;
 }
 
-// inp: {draw, my, unknown, oppCount, boneCount, L, R, events}
+// ---------- modelo do adversário ----------
+// Cada mão possível ganha um peso: o quanto ela explica as escolhas que ele já fez.
+// Estilos: 0 = sem padrão (qualquer pedra que encaixa), 1 = joga a mais pesada, 2 = carroça primeiro.
+// O peso mistura os estilos (pela chance de cada um), então serve para robô e para gente.
+const POL = 3, POL_PRIOR = [0.5, 0.25, 0.25], POL_EPS = 0.06;
+function polScore(k, t) { return 3 * (k === 1 ? PIPS[t] : PIPS[t] + (isDouble(t) ? 14 : 0)); }
+// probabilidade de cada estilo ter feito exatamente essas escolhas, se a mão dele agora for hm
+function polLik(obs, hm, out) {
+  for (let k = 0; k < POL; k++) out[k] = 1;
+  for (const o of obs) {
+    const S = (hm | o.after | bit(o.t)) & o.fit;
+    let n = 0, z1 = 0, z2 = 0;
+    for (let m = S; m; m &= m - 1) { const t = 31 - Math.clz32(m & -m); n++; z1 += Math.exp(polScore(1, t) - polScore(1, o.t)); z2 += Math.exp(polScore(2, t) - polScore(2, o.t)); }
+    if (n <= 1) continue;
+    const u = 1 / n;
+    out[0] *= u;
+    out[1] *= (1 - POL_EPS) / z1 + POL_EPS * u;
+    out[2] *= (1 - POL_EPS) / z2 + POL_EPS * u;
+  }
+}
+// pesos de um conjunto de mundos sorteados + quanto cada estilo explica o que ele fez
+function weighWorlds(pool, obs, prior) {
+  const lk = new Float64Array(POL), ev = new Float64Array(POL), w = new Float64Array(pool.length);
+  for (let i = 0; i < pool.length; i++) {
+    polLik(obs, pool[i].hm, lk);
+    let x = 0; for (let k = 0; k < POL; k++) { x += prior[k] * lk[k]; ev[k] += lk[k]; }
+    w[i] = x;
+  }
+  const post = prior.map((p, k) => p * ev[k]); const z = post.reduce((a, b) => a + b, 0) || 1;
+  return { w, post: post.map(x => x / z), logev: Array.from(ev, x => Math.log(x / pool.length || 1e-300)) };
+}
+// escolhas dele que dizem algo (inp.obs vem de engineInput)
+function usableObs(inp) { return (inp.obs || []).filter(o => o.L >= 0).map(o => ({ t: o.t, after: o.after, fit: NUM[o.L] | NUM[o.R] })); }
+// só a evidência (sem calcular jogadas): para o app aprender o estilo dele no fim da partida
+function styleEvidence(inp, n, seed) {
+  const obs = usableObs(inp); if (!obs.length) return null;
+  const U = ids(inp.unknown), rnd = rngFrom(seed == null ? 1 : seed);
+  const oc = Math.max(0, Math.min(inp.oppCount, U.length)), bc = inp.draw ? Math.max(0, Math.min(inp.boneCount, U.length - oc)) : 0;
+  const pool = [];
+  for (let i = 0; i < (n || 800); i++) { const w = sampleWorld(U, oc, bc, inp.events || [], rnd); if (!w) break; let hm = 0; for (const t of w.hand) hm |= bit(t); pool.push({ hm }); }
+  if (!pool.length) return null;
+  return weighWorlds(pool, obs, POL_PRIOR).logev;
+}
+
+// aprendizado entre partidas: soma a evidência de cada estilo (com esquecimento lento,
+// caso o site troque de robô) e devolve a chance inicial de cada estilo para a próxima partida
+function styleUpdate(state, logev) {
+  const ev = state && state.ev ? state.ev : [0, 0, 0];
+  if (!logev) return state || { ev, n: 0 };
+  return { ev: ev.map((x, k) => Math.max(-60, Math.min(60, 0.95 * x + (logev[k] - logev[0])))), n: (state && state.n || 0) + 1 };
+}
+function stylePrior(state) {
+  if (!state || !state.ev) return POL_PRIOR.slice();
+  const w = POL_PRIOR.map((p, k) => p * Math.exp(state.ev[k] - Math.max(...state.ev)));
+  const z = w.reduce((a, b) => a + b, 0);
+  const q = w.map(x => Math.max(0.02, x / z)); const z2 = q.reduce((a, b) => a + b, 0);
+  return q.map(x => x / z2);
+}
+
+// inp: {draw, my, unknown, oppCount, boneCount, L, R, events, obs, model}
 function analyze(inp, opts) {
   opts = opts || {};
   const t0 = Date.now(), timeMs = opts.timeMs || 600, deadline = t0 + timeMs;
@@ -234,16 +319,52 @@ function analyze(inp, opts) {
   const st = moves.map(mv => ({ mv, sum: 0, win: 0, lose: 0, tie: 0, n: 0 }));
   const maxS = perfect ? 1 : (opts.maxSamples || 600);
   let exactAll = true;
+  // mundos: sorteia muitos (barato), pesa pelo estilo do adversário e reamostra pelos pesos;
+  // mundo repetido não é recalculado (conta de novo o mesmo resultado)
+  let pool = null, seq = null, cacheR = null;
+  const obs = !perfect && !opts.noModel ? usableObs(inp) : [];
+  if (obs.length) {
+    pool = [];
+    const PS = opts.pool || 2000;
+    for (let i = 0; i < PS; i++) { const w = sampleWorld(U, oc, bc, inp.events || [], rnd); if (!w) break; let hm = 0; for (const t of w.hand) hm |= bit(t); w.hm = hm; pool.push(w); }
+    if (pool.length) {
+      const prior = inp.model && inp.model.length === POL ? inp.model : POL_PRIOR;
+      const ww = weighWorlds(pool, obs, prior);
+      res.style = ww.post; res.logev = ww.logev;
+      let tot = 0; for (const x of ww.w) tot += x;
+      seq = [];
+      if (tot > 0) { // reamostragem sistemática
+        const step = tot / maxS; let u = rnd() * step, acc = 0, i = 0;
+        for (let k = 0; k < maxS; k++) { while (acc + ww.w[i] < u && i < pool.length - 1) { acc += ww.w[i]; i++; } seq.push(i); u += step; }
+        shuffle(seq, rnd);
+      } else for (let i = 0; i < pool.length; i++) seq.push(i);
+      cacheR = new Map();
+    } else pool = null;
+  }
+  // estilo do adversário para a busca: só quando há boa certeza de um estilo previsível
+  let pw = null;
+  if (!opts.noModel && !opts.noExploit) {
+    let post = res.style;
+    const ob = usableObs(inp);
+    if (perfect && ob.length) { const lk = new Float64Array(POL), pr = inp.model && inp.model.length === POL ? inp.model : POL_PRIOR; polLik(ob, inp.unknown, lk); const z = pr.reduce((a, p, k) => a + p * lk[k], 0) || 1; post = pr.map((p, k) => p * lk[k] / z); res.style = post; }
+    else if (!post && inp.model && inp.model.length === POL) post = inp.model;
+    const thr = opts.exploitAt || 0.6;
+    if (post && (post[1] > thr || post[2] > thr)) pw = post;
+  }
+  res.exploit = !!pw;
   while (res.samples < maxS) {
-    const w = perfect ? { hand: U.slice(), bone: [] } : sampleWorld(U, oc, bc, inp.events || [], rnd);
+    let w, r, pi = -1;
+    if (pool) { if (res.samples >= seq.length) break; pi = seq[res.samples]; w = pool[pi]; }
+    else w = perfect ? { hand: U.slice(), bone: [] } : sampleWorld(U, oc, bc, inp.events || [], rnd);
     if (!w) break;
     let hm = 0; for (const t of w.hand) { hm |= bit(t); res.oppProb[t]++; }
-    let r;
-    if (perfect) r = solvePerfect(inp, hm, moves, deadline);
+    if (pi >= 0 && cacheR.has(pi)) r = cacheR.get(pi);
+    else if (perfect) r = solvePerfect(inp, hm, moves, deadline, pw);
     else {
-      const sv = new Solver(w.bone, inp.draw);
+      const sv = new Solver(w.bone, inp.draw); sv.pw = pw;
       sv.deadline = Date.now() + Math.max(8, Math.min(deadline - Date.now(), timeMs / (opts.div || 12)));
       r = sv.root(inp.my, hm, inp.L, inp.R, moves);
+      if (pi >= 0 && r.vals) cacheR.set(pi, r);
     }
     if (!r.vals) { for (const t of w.hand) res.oppProb[t]--; break; }
     if (!r.exact) exactAll = false;
@@ -254,7 +375,8 @@ function analyze(inp, opts) {
   res.exact = perfect && exactAll;
   if (res.samples) for (let t = 0; t < 28; t++) res.oppProb[t] /= res.samples;
   res.moves = st.map(s => ({ mv: s.mv, tile: s.mv >> 1, side: s.mv & 1, bound: !!s.bound, mean: s.n ? s.sum / s.n : 0, win: s.n ? s.win / s.n : 0, lose: s.n ? s.lose / s.n : 0, n: s.n }))
-    .sort((a, b) => b.mean - a.mean || b.win - a.win || PIPS[b.tile] - PIPS[a.tile]);
+    .sort(opts.byWin ? (a, b) => (b.win - b.lose) - (a.win - a.lose) || b.mean - a.mean || PIPS[b.tile] - PIPS[a.tile]
+                     : (a, b) => b.mean - a.mean || b.win - a.win || PIPS[b.tile] - PIPS[a.tile]);
   res.ms = Date.now() - t0;
   return res;
 }
@@ -419,7 +541,14 @@ const A = {
 };
 function engineInput(g) {
   const only = g.L < 0 ? openingMask(g, 'me') : ALL;
-  return { draw: MODES[g.mode].draw, my: g.my, unknown: unknownOf(g), oppCount: g.oppCount, boneCount: g.boneCount, L: g.L, R: g.R, events: g.events.map(e => ({ m: e.m, d: e.d })), only: only === ALL ? 0 : only };
+  // escolhas do adversário desde a última compra dele (antes disso não sabemos a mão)
+  let obs = [], L = -1, R = -1;
+  for (const e of g.log) {
+    if (e.k === 'play') { if (e.who === 'opp') obs.push({ t: e.t, L, R, after: 0 }); L = e.L; R = e.R; }
+    else if (e.k === 'draw' && e.who === 'opp') obs = [];
+  }
+  for (let i = obs.length - 2, acc = 0; i >= 0; i--) { acc |= bit(obs[i + 1].t); obs[i].after = acc; }
+  return { draw: MODES[g.mode].draw, my: g.my, unknown: unknownOf(g), oppCount: g.oppCount, boneCount: g.boneCount, L: g.L, R: g.R, events: g.events.map(e => ({ m: e.m, d: e.d })), only: only === ALL ? 0 : only, obs };
 }
 // números que o adversário com certeza não tem agora (restrições sem pedras compradas depois)
 function voids(g) { const s = new Set(); for (const e of g.events) if (e.d === 0) for (let n = 0; n < 7; n++) if ((e.m & NUM[n]) === NUM[n]) s.add(n); return [...s].sort(); }
@@ -514,6 +643,6 @@ function parseSpeech(text) {
 }
 
 G.Domino = { TILES, ID, PIPS, NUM, ALL, MODES, pc, ids, pipsOf, other, has, fits, isDouble, name, genMoves, applyEnds,
-  Solver, sampleWorld, analyze, newGame, maxDouble, doublesAbove, openingMask, clone, unknownOf, canPlay, sideOptions, A, engineInput, voids, parseSpeech, norm };
+  Solver, sampleWorld, analyze, styleEvidence, styleUpdate, stylePrior, POL_PRIOR, newGame, maxDouble, doublesAbove, openingMask, clone, unknownOf, canPlay, sideOptions, A, engineInput, voids, parseSpeech, norm };
 })(typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : this);
 if (typeof module !== 'undefined') module.exports = (typeof self !== 'undefined' ? self : globalThis).Domino;
