@@ -56,4 +56,11 @@ ok(res.moves.length === 14 && res.samples === 1, '14 sem puxar: informação per
   h = D.newGame('s7'); [[4,4],[1,1],[1,2],[0,3],[2,4],[1,5],[3,6]].forEach(([a,b]) => A.addMine(h, T(a,b))); A.start(h, 'me');
   ok(A.play(h, 'me', T(1,2)).ok, 'sem a regra: saída livre');
 }
+
+// --- 14 sem puxar: lance que perde não pode empatar com o melhor (erro corrigido em dez/2026) ---
+{
+  const my = parseInt('16z987', 36), h = D.newGame('s14', true); D.ids(my).forEach(t => A.addMine(h, t)); A.start(h, 'opp'); A.play(h, 'opp', T(6,6), 1);
+  const r = D.analyze(D.engineInput(h), { timeMs: 4000, noModel: true });
+  ok(r.exact && r.moves[0].tile === T(0,6) && r.moves[1].mean < 0, 'exato: sugere 0-6 (ganha) e não 5-6 (perde) → ' + r.moves.map(m => D.name(m.tile) + ':' + m.mean.toFixed(0)).join(' '));
+}
 console.log(bad ? bad + ' falhas' : 'tudo ok'); process.exit(bad ? 1 : 0);

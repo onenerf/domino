@@ -189,6 +189,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 <div class="modal" id="mMenu"><div class="sheet"><h3>Partida</h3>
   <div class="row"><button id="btnNew">Nova partida (mesmo jogo)</button></div>
   <div class="row"><button id="btnMem">Memória da partida</button></div>
+  <div class="row"><button id="btnExport">Copiar partidas (para o Claude)</button></div>
   <div class="row"><button id="btnSwitch">Trocar de jogo</button></div>
   <div class="row"><button id="btnTheme">Tema: automático</button><button id="btnMicOpt">Microfone: ligado</button></div>
   <div class="row"><button id="btnEntry">Marcar pedras: teclado</button></div>
@@ -447,7 +448,20 @@ function solvePerfect(inp, hm, moves, deadline, pw) {
   // melhores (pelo grosso) primeiro
   const ord = rc.order.map((m, i) => [m, rc.vals[i]]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const rf = f.root(inp.my, hm, inp.L, inp.R, ord, true);
-  if (rf.vals && rf.exact) return { order: rf.order, vals: rf.vals, exact: true, bound: true };
+  if (rf.vals && rf.exact) {
+    // no passo fino só o 1º lance tem valor exato; os outros são só um teto (podem estar empatados com o
+    // melhor e ainda assim perder). O resultado ganhar/perder de cada um vem do passo grosso (exato).
+    const cv = rc.exact ? new Map(rc.order.map((m, i) => [m, rc.vals[i]])) : null;
+    const best = rf.vals[0];
+    const vals = rf.vals.map((v, i) => {
+      if (i === 0) return v;
+      let x = Math.min(v, best - 0.5);
+      const c = cv ? cv.get(rf.order[i]) : null;
+      if (c != null) { if (c < 0) x = Math.min(x, -WIN); else if (c === 0) x = Math.min(x, 0); else x = Math.max(Math.min(x, best - 0.5), WIN); }
+      return x;
+    });
+    return { order: rf.order, vals, exact: true, bound: true };
+  }
   // não deu para afinar: usa o resultado ganhar/perder (com desempate pela profundidade alcançada)
   if (rc.exact) {
     const fv = rf.vals ? new Map(rf.order.map((m, i) => [m, rf.vals[i]])) : null;
@@ -1463,13 +1477,56 @@ function undo() {
   const s = stacks(cur); if (!s.length) { toast('Nada para desfazer', true); return; }
   g = JSON.parse(s.pop()); kpFirst = null; persist(); closeModals(); analysis = null; render(); requestAnalysis(); toast('Desfeito');
 }
+// partida em texto curto: modo;quem começou;minhas pedras;jogadas;resultado
+// jogada: m/o (eu/ele) + P(passou) | D+pedra ou D+quantidade (comprou) | pedra + lado (0 esq, 1 dir) + ! (eu segui a sugestão) ou ?xx (sugestão)
+function gameRecord(x) {
+  const ev = x.log.filter(e => e.k !== 'start').map(e => {
+    const w = e.who === 'me' ? 'm' : 'o';
+    if (e.k === 'pass') return w + 'P';
+    if (e.k === 'draw') return w + 'D' + (e.who === 'me' ? e.t.toString(36) : e.n);
+    let s = w + e.t.toString(36) + e.side;
+    if (e.who === 'me' && e.best != null) s += (e.best >> 1) === e.t ? '!' : '?' + (e.best >> 1).toString(36) + (e.best & 1);
+    if (e.auto) s += '*';
+    return s;
+  });
+  const r = x.result;
+  return [x.mode, x.starter === 'me' ? 'm' : 'o', (x.myInit || x.my).toString(36), ev.join(' '), r ? (r.winner === 'me' ? 'V' : r.winner === 'opp' ? 'D' : r.winner === 'tie' ? 'E' : '?') + (r.how === 'trancado' ? 'T' : 'B') : '-'].join(';');
+}
+function exportText() {
+  const lines = ['DOMINO-APP v1 ' + new Date().toISOString().slice(0, 16)];
+  const sp = D.stylePrior(styleState);
+  lines.push('estilo ' + sp.map(x => Math.round(x * 100)).join('/') + ' n=' + (styleState ? styleState.n : 0));
+  // placar por modo (todas as partidas guardadas)
+  const sc = {}; for (const h of hist) { const k = sc[h.mode] = sc[h.mode] || [0, 0, 0]; k[h.winner === 'me' ? 0 : h.winner === 'opp' ? 1 : 2]++; }
+  lines.push('placar ' + Object.entries(sc).map(([m, k]) => `${m} ${k[0]}V ${k[1]}D ${k[2]}E`).join(' | '));
+  // última partida de cada modo (também as de antes desta versão, que não guardavam as jogadas)
+  const recs = new Set(hist.map(h => h.rec).filter(Boolean));
+  for (const m of Object.keys(games)) { const x = games[m]; if (x && x.log && x.log.length > 1) { const r = gameRecord(x); if (!recs.has(r)) lines.push((x.phase === 'over' ? 'ultima ' : 'atual ') + r); } }
+  for (const h of hist) if (h.rec) lines.push(h.rec);
+  return lines.join('\n');
+}
+function openExport() {
+  const t = exportText(), n = hist.filter(h => h.rec).length;
+  $('#memBody').innerHTML = `<h3>Copiar partidas</h3><div class="sub">${n} partida${n === 1 ? '' : 's'} com as jogadas. Copie e cole na conversa com o Claude.</div>
+    <textarea id="expTxt" readonly style="width:100%;height:120px;margin:8px 0;font-size:11px;background:rgba(0,0,0,.3);color:inherit;border-radius:8px;border:1px solid rgba(255,255,255,.2)"></textarea>
+    <div class="row"><button class="gold" id="btnCopy">Copiar</button><button class="ghost" data-close>Fechar</button></div>`;
+  $('#expTxt').value = t;
+  bindClose($('#memBody')); openModal('mMem');
+  $('#btnCopy').onclick = async () => {
+    const ta = $('#expTxt'); ta.focus(); ta.select();
+    let ok = false;
+    try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { try { ok = document.execCommand('copy'); } catch (e2) {} }
+    toast(ok ? 'Copiado ✔ agora cole na conversa' : 'Selecione o texto e copie', !ok);
+  };
+}
 function finishGame() {
   const r = g.result; if (!r) return;
   if (!g.saved) {
     g.saved = true;
     try { const ev = D.styleEvidence(D.engineInput(g), 600); if (ev) { styleState = D.styleUpdate(styleState, ev); save('dom.style', styleState); } } catch (e) {}
     const mineMoves = g.log.filter(e => e.k === 'play' && e.who === 'me' && e.best != null);
-    hist.unshift({ mode: g.mode, at: Date.now(), winner: r.winner, how: r.how, follow: mineMoves.filter(e => (e.best >> 1) === e.t).length, mine: mineMoves.length });
+    hist.unshift({ mode: g.mode, at: Date.now(), winner: r.winner, how: r.how, follow: mineMoves.filter(e => (e.best >> 1) === e.t).length, mine: mineMoves.length, rec: gameRecord(g) });
+    hist.forEach((h, i) => { if (i >= 80) delete h.rec; }); // jogadas completas das últimas 80
     if (hist.length > 300) hist.length = 300;
     save(LS.hist, hist); persist();
   }
@@ -1631,6 +1688,7 @@ $('#btnUndo').onclick = undo;
 $('#btnMenu').onclick = () => openModal('mMenu');
 $('#btnNew').onclick = () => newGame();
 $('#btnMem').onclick = openMemory;
+$('#btnExport').onclick = openExport;
 $('#btnSwitch').onclick = goHome;
 $('#btnHelp').onclick = () => openModal('mHelp');
 $('#btnHist').onclick = openHist;

@@ -236,7 +236,20 @@ function solvePerfect(inp, hm, moves, deadline, pw) {
   // melhores (pelo grosso) primeiro
   const ord = rc.order.map((m, i) => [m, rc.vals[i]]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const rf = f.root(inp.my, hm, inp.L, inp.R, ord, true);
-  if (rf.vals && rf.exact) return { order: rf.order, vals: rf.vals, exact: true, bound: true };
+  if (rf.vals && rf.exact) {
+    // no passo fino só o 1º lance tem valor exato; os outros são só um teto (podem estar empatados com o
+    // melhor e ainda assim perder). O resultado ganhar/perder de cada um vem do passo grosso (exato).
+    const cv = rc.exact ? new Map(rc.order.map((m, i) => [m, rc.vals[i]])) : null;
+    const best = rf.vals[0];
+    const vals = rf.vals.map((v, i) => {
+      if (i === 0) return v;
+      let x = Math.min(v, best - 0.5);
+      const c = cv ? cv.get(rf.order[i]) : null;
+      if (c != null) { if (c < 0) x = Math.min(x, -WIN); else if (c === 0) x = Math.min(x, 0); else x = Math.max(Math.min(x, best - 0.5), WIN); }
+      return x;
+    });
+    return { order: rf.order, vals, exact: true, bound: true };
+  }
   // não deu para afinar: usa o resultado ganhar/perder (com desempate pela profundidade alcançada)
   if (rc.exact) {
     const fv = rf.vals ? new Map(rf.order.map((m, i) => [m, rf.vals[i]])) : null;
