@@ -160,6 +160,8 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
   <div class="bar">
     <button class="ghost" id="btnBack" aria-label="Trocar de jogo">◀</button>
     <div class="ttl"><b id="gName">Dominó</b><small id="gSub"></small></div>
+    <button class="ghost" id="btnPrint" aria-label="Ler print das pedras" style="display:none">📷</button>
+    <input type="file" id="fileIn" accept="image/*" style="display:none">
     <button class="ghost" id="btnMic" aria-label="Segure para falar">🎤</button>
     <button class="ghost" id="btnUndo" aria-label="Desfazer">↶</button>
     <button class="ghost" id="btnMenu" aria-label="Menu">⋯</button>
@@ -202,6 +204,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 <div class="modal" id="mHist"><div class="sheet" id="histBody"></div></div>
 
 <script id="eng">/*__ENGINE__*/</script>
+<script>/*__READER__*/</script>
 <script>
 'use strict';
 const D = window.Domino, { TILES, ID, MODES, A } = D;
@@ -324,7 +327,9 @@ function draw() {
   $('#gName').textContent = M.short;
   $('#gSub').textContent = g.phase === 'setup' ? 'preparando' : g.phase === 'over' ? 'fim' : g.turn === 'me' ? 'sua vez' : 'vez dele';
   $('#bone').textContent = M.draw ? '· monte ' + g.boneCount : g.mode === 's7' ? '· 14 dormem' : '';
-  $('#btnMic').style.display = micEnabled ? '' : 'none';
+  const inSetup = g.phase === 'setup';
+  $('#btnPrint').style.display = inSetup ? '' : 'none';
+  $('#btnMic').style.display = micEnabled && !inSetup ? '' : 'none';
   const U = D.unknownOf(g), knowsAll = g.phase !== 'setup' && g.boneCount === 0 && D.pc(U) === g.oppCount;
   $('#oppLbl').innerHTML = `Ele: <b>${g.oppCount}</b>${knowsAll ? ' (sei quais)' : ''}`;
   const vd = g.phase === 'play' ? D.voids(g) : [];
@@ -404,7 +409,10 @@ function keypad(allowed, onTile, chosen, onRemove, slots, onBack) {
     }
     if (!chosen) break;
   }
-  const sw = best.sw; let k = Math.floor(Math.max(18, best.k));
+  const showKeys = !(chosen && allowed === 0); // mão completa: só as pedras, para conferir
+  const sw = showKeys ? best.sw : Math.floor(Math.max(12, Math.min(swMax, (H - 8) / rowsS / 2 - 3)));
+  let k = Math.floor(Math.max(18, best.k));
+  if (!showKeys) best.side = false;
   if (best.side) wrap.classList.add('side');
   if (chosen) {
     const st = document.createElement('div'); st.className = 'slots';
@@ -442,6 +450,7 @@ function keypad(allowed, onTile, chosen, onRemove, slots, onBack) {
     for (const [b, n] of keys) { b.style.width = (k + pad) + 'px'; b.innerHTML = halfSVG(n, k) + (k >= 24 ? `<i>${n}</i>` : ''); }
     if (back) { back.style.width = (k + pad) + 'px'; back.innerHTML = `<span style="font-size:${Math.round(k * 0.5)}px;line-height:${k}px;display:block;height:${k}px">⌫</span>` + (k >= 24 ? '<i>apagar</i>' : ''); }
   };
+  if (!showKeys) return;
   wrap.appendChild(kp); size(k);
   for (let i = 0; i < 12 && k > 18 && (wrap.scrollHeight > p.clientHeight + 1 || kp.offsetWidth > p.clientWidth); i++) { k = Math.max(18, Math.floor(k * 0.88)); size(k); }
 }
@@ -485,7 +494,7 @@ function drawState(best, U) {
   // --- preparação: toque nas suas pedras ---
   if (g.phase === 'setup') {
     const k = D.pc(g.my), full = k === M.hand;
-    if (full) { kpFirst = null; addOrder = []; }
+    if (full) kpFirst = null;
     pr.innerHTML = full ? `Pedras completas ✔ <b>Quem começa?</b>${g.startDouble ? ' <span class="m">(quem tem a maior carroça)</span>' : ''}` : kpFirst != null && !gridMode ? `Pedra ${k + 1}/${M.hand}: <b>${kpFirst} – ?</b> <span class="m">· agora o de baixo</span>` : `Suas pedras: <b>${k}/${M.hand}</b> <span class="m">· ${gridMode ? 'toque cada uma (de novo tira)' : 'na ordem do site: número de cima, depois o de baixo'}</span>`;
     if (full) ac.append(abtn('Eu começo', () => act([{ type: 'start', who: 'me' }]), 'gold'), abtn('Ele começa', () => act([{ type: 'start', who: 'opp' }]), 'gold'));
     else if (gridMode) {
@@ -493,11 +502,11 @@ function drawState(best, U) {
       ac.append(modeToggle());
     }
     ac.style.display = ac.children.length ? '' : 'none';
-    if (!full && !gridMode) {
+    if (!gridMode) {
       // uma entrada por pedra, só as que estão marcadas agora (corrige repetição depois de tirar/desfazer)
       addOrder = [...new Set(addOrder)].filter(t => g.my & bit(t));
       const chosen = addOrder.concat(D.ids(g.my).filter(t => !addOrder.includes(t)));
-      keypad(D.ALL, t => {
+      keypad(full ? 0 : D.ALL, t => {
         if (g.my & bit(t)) { toast('A ' + nm(t) + ' já está marcada', true); render(); return; }
         if (act([{ type: 'add', t }], true)) addOrder.push(t);
       }, chosen, t => { act([{ type: 'remove', t }], true); }, M.hand, () => {
@@ -614,6 +623,32 @@ function runActs(st, acts) {
   }
   return { ok: true, msgs };
 }
+// ---------- ler print da mão ----------
+$('#btnPrint').onclick = () => { $('#fileIn').value = ''; $('#fileIn').click(); };
+$('#fileIn').onchange = async e => {
+  const f = e.target.files && e.target.files[0]; if (!f || !g || g.phase !== 'setup') return;
+  toast('Lendo o print…');
+  try {
+    const url = URL.createObjectURL(f), im = new Image(); im.src = url; await im.decode();
+    const sc = Math.min(1, 1080 / im.width), c = document.createElement('canvas');
+    c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    applyPrint(DominoReader.readHand(x.getImageData(0, 0, c.width, c.height)));
+  } catch (err) { toast('Não consegui abrir a imagem', true); }
+};
+function applyPrint(r) {
+  const M = MODES[g.mode], seen = new Set(), tiles = [];
+  let dup = 0;
+  for (const [a, b] of r.tiles) { const t = ID[a][b]; if (seen.has(t)) { dup++; continue; } seen.add(t); tiles.push(t); }
+  if (!tiles.length) { toast('Não achei suas pedras no print. Tire o print com suas pedras aparecendo.', true); return; }
+  const use = tiles.slice(0, M.hand);
+  kpFirst = null; addOrder = use.slice();
+  act([{ type: 'clear' }].concat(use.map(t => ({ type: 'add', t }))), true);
+  const n = use.length, msg = n === M.hand ? `Li ${n} pedras ✔ confira com o site` : n < M.hand ? `Li ${n} de ${M.hand} pedras: marque as que faltam` : '';
+  toast(msg + (tiles.length > M.hand ? ` (achei ${tiles.length}, usei as ${M.hand} primeiras)` : '') + (dup ? ' · uma pedra saiu repetida: confira' : '') + (r.warn ? ' · ' + r.warn : ''), n !== M.hand || !!dup || !!r.warn);
+}
+window.__applyPrint = applyPrint;
+
 function act(acts, quiet) {
   if (!acts.length) return false;
   const st = D.clone(g), r = runActs(st, acts);
