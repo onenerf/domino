@@ -397,31 +397,32 @@ Solver.prototype.root = function (h0, h1, L, R, moves, onlyBest) {
   moves = moves.slice();
   for (let d = 2; d <= 64; d += 2) {
     this.cut = false;
-    const vals = [];
+    const vals = [], ex = [];
     let alpha = -INF;
     for (const mv of moves) {
       const t = mv >> 1, nh = h0 & ~bit(t);
-      let v;
+      let v, e = true;
       if (!nh) v = this.won(pipsOf(h1));
       else {
         const en = applyEnds(L, R, mv);
         if (onlyBest && alpha > -INF) {
           v = -this.search(h1, nh, en[0], en[1], 0, 0, -alpha - 0.25, -alpha, d - 1, 1);
           if (v > alpha && !this.aborted) v = -this.search(h1, nh, en[0], en[1], 0, 0, -INF, -alpha, d - 1, 1);
+          else e = false; // só um teto
         } else v = -this.search(h1, nh, en[0], en[1], 0, 0, -INF, INF, d - 1, 1);
       }
       if (this.aborted) break;
-      vals.push(v); if (v > alpha) alpha = v;
+      vals.push(v); ex.push(e); if (v > alpha) alpha = v;
     }
     if (this.aborted) break;
-    last = { order: moves.slice(), vals };
+    last = { order: moves.slice(), vals, ex };
     if (!this.cut) { exact = true; break; }
     if (onlyBest) { // próximo nível: melhores primeiro
       const o = moves.map((m, i) => [m, vals[i]]).sort((x, y) => y[1] - x[1]);
       moves = o.map(x => x[0]);
     }
   }
-  return last ? { order: last.order, vals: last.vals, exact } : { order: moves, vals: null, exact: false };
+  return last ? { order: last.order, vals: last.vals, ex: last.ex, exact } : { order: moves, vals: null, exact: false };
 };
 
 // ---------- sorteio de mãos possíveis do adversário ----------
@@ -466,9 +467,9 @@ function solvePerfect(inp, hm, moves, deadline, pw) {
     // no passo fino só o 1º lance tem valor exato; os outros são só um teto (podem estar empatados com o
     // melhor e ainda assim perder). O resultado ganhar/perder de cada um vem do passo grosso (exato).
     const cv = rc.exact ? new Map(rc.order.map((m, i) => [m, rc.vals[i]])) : null;
-    const best = rf.vals[0];
+    const best = Math.max(...rf.vals);
     const vals = rf.vals.map((v, i) => {
-      if (i === 0) return v;
+      if (rf.ex[i]) return v; // valor exato (o 1º, e os que superaram o melhor até então)
       let x = Math.min(v, best - 0.5);
       const c = cv ? cv.get(rf.order[i]) : null;
       if (c != null) { if (c < 0) x = Math.min(x, -WIN); else if (c === 0) x = Math.min(x, 0); else x = Math.max(Math.min(x, best - 0.5), WIN); }
