@@ -1647,7 +1647,7 @@ function gameRecord(x) {
     return s;
   });
   const r = x.result;
-  return [x.mode, x.starter === 'me' ? 'm' : 'o', (x.myInit || x.my).toString(36), ev.join(' '), r ? (r.winner === 'me' ? 'V' : r.winner === 'opp' ? 'D' : r.winner === 'tie' ? 'E' : '?') + (r.how === 'trancado' ? 'T' : 'B') : '-'].join(';');
+  return [x.mode, x.starter === 'me' ? 'm' : 'o', (x.myInit || x.my).toString(36), ev.join(' '), r ? (r.winner === 'me' ? 'V' : r.winner === 'opp' ? 'D' : r.winner === 'tie' ? 'E' : '?') + (r.how === 'trancado' ? 'T' + (r.his != null ? r.his : '') : 'B') : '-'].join(';');
 }
 function exportText() {
   const lines = ['DOMINO-APP v1 ' + new Date().toISOString().slice(0, 16)];
@@ -1691,8 +1691,23 @@ function finishGame() {
   $('#endBody').innerHTML = r.how === 'trancado' ? `Seus pontos: <b>${r.mine}</b>${r.his != null ? ' · dele: <b>' + r.his + '</b>' : ''}` : '';
   const ew = $('#endWho'); ew.innerHTML = '';
   if (r.winner === '?') {
-    $('#endBody').innerHTML += '<br>Quem ganhou na contagem?';
-    for (const [l, w] of [['Eu', 'me'], ['Ele', 'opp'], ['Empate', 'tie']]) ew.appendChild(btn(l, () => { g.result.winner = w; hist[0].winner = w; save(LS.hist, hist); persist(); closeModals(); render(); }));
+    const setW = (w, his) => {
+      g.result.winner = w; if (his != null) g.result.his = his;
+      if (hist[0]) { hist[0].winner = w; hist[0].rec = gameRecord(g); }
+      save(LS.hist, hist); persist(); closeModals(); render();
+      toast(w === 'me' ? 'Vitória registrada ✔' : w === 'opp' ? 'Derrota registrada' : 'Empate registrado');
+    };
+    const maxHis = D.pipsOf(D.unknownOf(g));
+    $('#endBody').innerHTML += '<br><b>Quantos pontos ficaram na mão dele?</b> (veja no site)'
+      + `<div class="row" style="margin-top:8px;gap:8px;align-items:center"><input id="hisPts" type="number" inputmode="numeric" min="0" max="${maxHis}" style="width:90px;font-size:22px;padding:6px;text-align:center"><button id="hisOk" class="big">OK</button></div>`
+      + '<div id="hisMsg" class="sub" style="min-height:1.2em"></div><div class="sub">ou, se não souber os pontos, quem ganhou:</div>';
+    const ok = () => {
+      const v = parseInt($('#hisPts').value, 10);
+      if (!(v >= 0) || v > maxHis) { $('#hisMsg').textContent = `Digite um número de 0 a ${maxHis}`; return; }
+      setW(r.mine < v ? 'me' : r.mine > v ? 'opp' : 'tie', v);
+    };
+    setTimeout(() => { $('#hisOk').onclick = ok; $('#hisPts').onkeydown = e => { if (e.key === 'Enter') ok(); }; $('#hisPts').focus(); }, 0);
+    for (const [l, w] of [['Eu', 'me'], ['Ele', 'opp'], ['Empate', 'tie']]) ew.appendChild(btn(l, () => setW(w)));
   }
   setTimeout(() => openModal('mEnd'), 300);
 }
