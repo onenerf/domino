@@ -35,7 +35,11 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
   let n = 0, ms = 0;
   const opts = { timeMs, seed: seed * 7 + 1 };
   if (variant === 'base' || variant === 'base500' || variant === 'semtrap') opts.noModel = true;
-  if (variant === 'semtrap') opts.noTrap = true; if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.noModel = true; opts.byWin = true; }
+  if (variant === 'semtrap') opts.noTrap = true;
+  if (/^eps/.test(variant)) opts.oppEps = +variant.slice(3) / 100;
+  if (variant === 'good') opts.good = true;
+  if (/^chance/.test(variant)) opts.chance = +variant.slice(6);
+  { const m = variant.match(/^h(\d+)p(\d+)$/); if (m) { opts.hw = +m[1]; opts.hp = +m[2] / 10; } } if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.noModel = true; opts.byWin = true; }
   while (g.phase === 'play') {
     if (g.turn === 'me') {
       const mv = D.genMoves(g.my, g.L, g.R).filter(m => g.L >= 0 || (D.openingMask(g, 'me') >> (m >> 1)) & 1);
@@ -46,7 +50,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
       }
       const inp = D.engineInput(g); if (model) inp.model = model;
       if (variant === 'oraculo') { let hm = 0; op.forEach(t => hm |= 1 << t); inp.unknown = hm; inp.oppCount = op.size; inp.boneCount = 0; inp.draw = false; inp.events = []; inp.obs = []; }
-      if (variant === 'aprende') inp.model = D.stylePrior(learn.state);
+      if (variant === 'aprende' || variant === 'good' || /^eps|^chance|^h\d/.test(variant)) inp.model = D.stylePrior(learn.state);
       if (variant === 'sabe') inp.model = { pesada: [0.04, 0.92, 0.04], carroca: [0.04, 0.04, 0.92], aleatorio: [0.92, 0.04, 0.04], motor: [0.92, 0.04, 0.04] }[style];
       const t0 = Date.now(); const res = D.analyze(inp, Object.assign({}, opts, { seed: seed * 1000 + n })); ms += Date.now() - t0; n++;
       const m = res.moves[0].mv;
@@ -82,7 +86,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
 const [mode = 's7', bot = 'pesada', N = '200', T = '150', variant = 'nova', from, to] = process.argv.slice(2);
 if (from != null) { // processo filho
   const out = [];
-  for (let s = +from; s < +to; s++) { out.push(playGame(mode, s + 1, bot, +T, variant)); if (process.env.SHOWLEARN && variant === 'aprende') process.stderr.write(`partida ${s + 1 - from}: ${D.stylePrior(learn.state).map(x => x.toFixed(2)).join(' ')}\n`); }
+  for (let s = +from; s < +to; s++) { out.push(playGame(mode, s + 1 + (+process.env.SEED0 || 0), bot, +T, variant)); if (process.env.SHOWLEARN && variant === 'aprende') process.stderr.write(`partida ${s + 1 - from}: ${D.stylePrior(learn.state).map(x => x.toFixed(2)).join(' ')}\n`); }
   process.stdout.write(JSON.stringify(out));
 } else {
   const n = +N, P = 4, kids = [];
