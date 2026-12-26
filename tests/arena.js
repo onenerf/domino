@@ -20,6 +20,7 @@ function botMove(style, hand, L, R, r) {
 }
 
 const learn = { state: null };
+const SITE_MARGIN = +(process.env.SITE_MARGIN || 15), siteStat = { av: 0, pl: 0 };
 function playGame(mode, seed, bot, timeMs, variant, model) {
   const r = rnd(seed), M = D.MODES[mode];
   const deck = [...Array(28).keys()]; for (let i = 27; i > 0; i--) { const j = (r() * (i + 1)) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
@@ -40,6 +41,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
   if (variant === 'good') opts.good = true;
   if (/^chance/.test(variant)) opts.chance = +variant.slice(6);
   if (/^rec/.test(variant)) opts.rec = +variant.slice(3);
+  if (/^dbl/.test(variant)) opts.dbl0 = +variant.slice(3) / 10;
   { const m = variant.match(/^h(\d+)p(\d+)$/); if (m) { opts.hw = +m[1]; opts.hp = +m[2] / 10; } } if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.byWin = true; }
   while (g.phase === 'play') {
     if (g.turn === 'me') {
@@ -51,7 +53,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
       }
       const inp = D.engineInput(g); if (model) inp.model = model;
       if (variant === 'oraculo') { let hm = 0; op.forEach(t => hm |= 1 << t); inp.unknown = hm; inp.oppCount = op.size; inp.boneCount = 0; inp.draw = false; inp.events = []; inp.obs = []; }
-      if (variant === 'aprende' || variant === 'good' || /^eps|^chance|^h\d|^rec|^vit/.test(variant)) inp.model = D.stylePrior(learn.state);
+      if (variant === 'aprende' || variant === 'good' || /^eps|^chance|^h\d|^rec|^vit|^dbl/.test(variant)) inp.model = D.stylePrior(learn.state);
       if (variant === 'sabe') inp.model = { pesada: [0.04, 0.92, 0.04], carroca: [0.04, 0.04, 0.92], aleatorio: [0.92, 0.04, 0.04], motor: [0.92, 0.04, 0.04] }[style];
       const t0 = Date.now(); const res = D.analyze(inp, Object.assign({}, opts, { seed: seed * 1000 + n })); ms += Date.now() - t0; n++;
       const m = res.moves[0].mv;
@@ -63,9 +65,15 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
       else if (style === 'quase' && br() < 0.1) { // joga perfeito, mas erra (jogada qualquer) 1 em cada 10
         const mv = D.genMoves(g2.my, g2.L, g2.R); m = mv.length ? mv[(br() * mv.length) | 0] : null;
       }
-      else if (style === 'motor' || style === 'quase') {
+      else if (style === 'motor' || style === 'quase' || style === 'site') {
         const mv = D.genMoves(g2.my, g2.L, g2.R);
-        if (mv.length) { const inp2 = D.engineInput(g2); const res = D.analyze(inp2, { timeMs, seed: seed * 1000 + 500 + n, noModel: true, noTrap: true }); m = res.moves[0].mv; }
+        if (mv.length) { const inp2 = D.engineInput(g2); const res = D.analyze(inp2, { timeMs, seed: seed * 1000 + 500 + n, noModel: true, noTrap: true }); m = res.moves[0].mv;
+          if (style === 'site') { // como o robô do site: joga bem, mas prefere carroça entre as jogadas quase tão boas
+            const top = res.moves[0].mean, d = res.moves.find(x => D.isDouble(x.tile) && x.mean >= top - SITE_MARGIN);
+            if (d) m = d.mv;
+            if (mv.some(x => D.isDouble(x >> 1))) { siteStat.av++; if (D.isDouble(m >> 1)) siteStat.pl++; }
+          }
+        }
         else m = null;
       } else m = botMove(style, op, g.L, g.R, br);
       if (m == null) {
@@ -88,6 +96,7 @@ const [mode = 's7', bot = 'pesada', N = '200', T = '150', variant = 'nova', from
 if (from != null) { // processo filho
   const out = [];
   for (let s = +from; s < +to; s++) { out.push(playGame(mode, s + 1 + (+process.env.SEED0 || 0), bot, +T, variant)); if (process.env.SHOWLEARN && variant === 'aprende') process.stderr.write(`partida ${s + 1 - from}: ${D.stylePrior(learn.state).map(x => x.toFixed(2)).join(' ')}\n`); }
+  if (process.env.SITESTAT) process.stderr.write(`carroça: ${siteStat.pl}/${siteStat.av}\n`);
   process.stdout.write(JSON.stringify(out));
 } else {
   const n = +N, P = 4, kids = [];

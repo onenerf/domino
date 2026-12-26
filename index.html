@@ -520,15 +520,16 @@ function solvePerfect(inp, hm, moves, deadline, pw) {
 const POL = 3, POL_PRIOR = [0.5, 0.25, 0.25], POL_EPS = 0.06;
 function polScore(k, t) { return 3 * (k === 1 ? PIPS[t] : PIPS[t] + (isDouble(t) ? 14 : 0)); }
 // probabilidade de cada estilo ter feito exatamente essas escolhas, se a mão dele agora for hm
+const DBL0_DEFAULT = 1; let DBL0 = 1; // estilo "joga bem": quanto ele prefere carroça (1 = sem preferência)
 function polLik(obs, hm, out) {
   for (let k = 0; k < POL; k++) out[k] = 1;
   for (const o of obs) {
     const S = (hm | o.after | bit(o.t)) & o.fit;
-    let n = 0, z1 = 0, z2 = 0;
-    for (let m = S; m; m &= m - 1) { const t = 31 - Math.clz32(m & -m); n++; z1 += Math.exp(polScore(1, t) - polScore(1, o.t)); z2 += Math.exp(polScore(2, t) - polScore(2, o.t)); }
+    let n = 0, z1 = 0, z2 = 0, z0 = 0;
+    for (let m = S; m; m &= m - 1) { const t = 31 - Math.clz32(m & -m); n++; z0 += isDouble(t) ? DBL0 : 1; z1 += Math.exp(polScore(1, t) - polScore(1, o.t)); z2 += Math.exp(polScore(2, t) - polScore(2, o.t)); }
     if (n <= 1) continue;
     const u = 1 / n;
-    out[0] *= u;
+    out[0] *= (isDouble(o.t) ? DBL0 : 1) / z0;
     out[1] *= (1 - POL_EPS) / z1 + POL_EPS * u;
     out[2] *= (1 - POL_EPS) / z2 + POL_EPS * u;
   }
@@ -611,6 +612,7 @@ function stylePrior(state) {
 function analyze(inp, opts) {
   opts = opts || {};
   const t0 = Date.now(), timeMs = opts.timeMs || 600, deadline = t0 + timeMs;
+  DBL0 = opts.dbl0 != null ? opts.dbl0 : DBL0_DEFAULT;
   const rnd = rngFrom(opts.seed);
   const moves = genMoves(inp.my, inp.L, inp.R).filter(mv => !inp.only || (inp.only >>> (mv >> 1)) & 1);
   const res = { moves: [], samples: 0, exact: false, oppProb: new Array(28).fill(0), ms: 0, action: null };
