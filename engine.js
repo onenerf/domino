@@ -458,6 +458,11 @@ function analyze(inp, opts) {
     if (!w) break;
     let hm = 0; for (const t of w.hand) { hm |= bit(t); res.oppProb[t]++; }
     if (pi >= 0 && cacheR.has(pi)) r = cacheR.get(pi);
+    else if (opts.rec && !inp.draw && !perfect) {
+      const vv = recVals(inp, hm, moves, opts.rec, rnd, Date.now() + Math.max(15, (deadline - Date.now()) / 4));
+      r = vv ? { order: moves, vals: vv, exact: true } : { order: moves, vals: null };
+      if (pi >= 0 && r.vals) cacheR.set(pi, r);
+    }
     else if (perfect) r = solvePerfect(inp, hm, moves, deadline, pw);
     else {
       const sv = new Solver(w.bone, inp.draw); sv.pw = pw; if (opts.oppEps) sv.eps = opts.oppEps;
@@ -487,6 +492,52 @@ function analyze(inp, opts) {
   }
   res.ms = Date.now() - t0;
   return res;
+}
+// ---------- resposta dele sem ver minhas pedras (7 sem puxar) ----------
+// valor exato (pontos) para quem joga h0, sem monte
+function valueOf(sv, h0, h1, L, R, ps) {
+  const mv = genMoves(h0, L, R);
+  if (!mv.length) {
+    if (ps) return sv.blocked(h0, h1);
+    return -valueOf(sv, h1, h0, L, R, 1);
+  }
+  const r = sv.root(h0, h1, L, R, mv, true);
+  if (!r.vals) return null;
+  return Math.max(...r.vals);
+}
+function sampleHand(pool, n, rnd) { const a = shuffle(ids(pool), rnd); let m = 0; for (let i = 0; i < n; i++) m |= bit(a[i]); return m; }
+// vals de cada lance meu neste mundo, com ele escolhendo a resposta por sorteio das MINHAS pedras (K mãos)
+function recVals(inp, hm, moves, K, rnd, deadline) {
+  const sv = new Solver([], false, false); sv.deadline = deadline;
+  const out = [];
+  for (const m of moves) {
+    const t = m >> 1, myH = inp.my & ~bit(t);
+    if (!myH) { out.push(sv.won(pipsOf(hm))); continue; }
+    const en = applyEnds(inp.L, inp.R, m);
+    const rep = genMoves(hm, en[0], en[1]);
+    if (rep.length <= 1) { const v = valueOf(sv, hm, myH, en[0], en[1], 0); if (v == null) return null; out.push(-v); continue; }
+    // o que ele não vê: minhas pedras + as que dormem
+    const hidden = (inp.unknown & ~hm) | myH, n = pc(myH);
+    const hands = []; for (let k = 0; k < K; k++) hands.push(sampleHand(hidden, n, rnd));
+    let bestR = null, bestS = -INF, myVal = null;
+    const real = [];
+    for (const r of rep) {
+      const nh = hm & ~bit(r >> 1), e2 = applyEnds(en[0], en[1], r);
+      let sc = 0;
+      for (const h of hands) {
+        let v;
+        if (!nh) v = sv.won(pipsOf(h)); else { v = valueOf(sv, h, nh, e2[0], e2[1], 0); if (v == null) return null; v = -v; }
+        sc += v; // do ponto de vista dele
+      }
+      sc += 0.001 * PIPS[r >> 1];
+      let rv;
+      if (!nh) rv = -sv.won(pipsOf(myH)); else { rv = valueOf(sv, myH, nh, e2[0], e2[1], 0); if (rv == null) return null; }
+      real.push(rv);
+      if (sc > bestS) { bestS = sc; bestR = real.length - 1; }
+    }
+    out.push(real[bestR]);
+  }
+  return out;
 }
 function signOf(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
 // resultado exato (ganhar 1 / empatar 0 / perder -1) para quem joga com h0

@@ -39,7 +39,8 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
   if (/^eps/.test(variant)) opts.oppEps = +variant.slice(3) / 100;
   if (variant === 'good') opts.good = true;
   if (/^chance/.test(variant)) opts.chance = +variant.slice(6);
-  { const m = variant.match(/^h(\d+)p(\d+)$/); if (m) { opts.hw = +m[1]; opts.hp = +m[2] / 10; } } if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.noModel = true; opts.byWin = true; }
+  if (/^rec/.test(variant)) opts.rec = +variant.slice(3);
+  { const m = variant.match(/^h(\d+)p(\d+)$/); if (m) { opts.hw = +m[1]; opts.hp = +m[2] / 10; } } if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.byWin = true; }
   while (g.phase === 'play') {
     if (g.turn === 'me') {
       const mv = D.genMoves(g.my, g.L, g.R).filter(m => g.L >= 0 || (D.openingMask(g, 'me') >> (m >> 1)) & 1);
@@ -50,7 +51,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
       }
       const inp = D.engineInput(g); if (model) inp.model = model;
       if (variant === 'oraculo') { let hm = 0; op.forEach(t => hm |= 1 << t); inp.unknown = hm; inp.oppCount = op.size; inp.boneCount = 0; inp.draw = false; inp.events = []; inp.obs = []; }
-      if (variant === 'aprende' || variant === 'good' || /^eps|^chance|^h\d/.test(variant)) inp.model = D.stylePrior(learn.state);
+      if (variant === 'aprende' || variant === 'good' || /^eps|^chance|^h\d|^rec|^vit/.test(variant)) inp.model = D.stylePrior(learn.state);
       if (variant === 'sabe') inp.model = { pesada: [0.04, 0.92, 0.04], carroca: [0.04, 0.04, 0.92], aleatorio: [0.92, 0.04, 0.04], motor: [0.92, 0.04, 0.04] }[style];
       const t0 = Date.now(); const res = D.analyze(inp, Object.assign({}, opts, { seed: seed * 1000 + n })); ms += Date.now() - t0; n++;
       const m = res.moves[0].mv;
