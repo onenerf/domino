@@ -756,8 +756,25 @@ function onHandTap(t) {
   if (best && best.tile === t) x.side = best.side;
   else if (analysis && analysis.moves) { // outra pedra: usa a melhor ponta calculada para ela
     const m = analysis.moves.find(mm => mm.tile === t); if (m) x.side = m.side;
+    // toque numa pedra que piora o resultado (provável toque errado): confirma antes
+    const w = m && best ? worseText(best, m) : null;
+    if (w) { confirmWorse(t, best, w, () => act([x])); return; }
   }
   act([x]);
+}
+const sgn = v => v > 0 ? 1 : v < 0 ? -1 : 0;
+function worseText(best, m) {
+  const res = v => v > 0 ? 'ganha' : v < 0 ? 'perde' : 'empata';
+  if (analysis.exact) return sgn(m.mean) < sgn(best.mean) ? `<b>${nm(m.tile)}</b> ${res(m.mean)} · <b>${nm(best.tile)}</b> ${res(best.mean)}` : null;
+  return best.win - m.win >= 0.15 ? `<b>${nm(m.tile)}</b> ${Math.round(m.win * 100)}% · <b>${nm(best.tile)}</b> ${Math.round(best.win * 100)}%` : null;
+}
+function confirmWorse(t, best, text, playIt) {
+  pendingSide = null;
+  $('#sideTitle').innerHTML = `⚠️ Essa piora: ${text}`;
+  const box = $('#sideBtns'); box.innerHTML = '';
+  box.appendChild(btn(`Jogar ${nm(best.tile)} (melhor)`, () => { closeModals(); act([{ type: 'play', who: 'me', t: best.tile, side: best.side }]); }, 'gold'));
+  box.appendChild(btn(`Joguei ${nm(t)} mesmo`, () => { closeModals(); playIt(); }));
+  openModal('mSide');
 }
 function undo() {
   const s = stacks(cur); if (!s.length) { toast('Nada para desfazer', true); return; }
