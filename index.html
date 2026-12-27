@@ -1241,7 +1241,7 @@ function requestAnalysis() {
   if (!D.genMoves(inp.my, inp.L, inp.R).length) { analysis = { moves: [], action: MODES[g.mode].draw && g.boneCount > 0 ? 'draw' : 'pass' }; analyzing = false; render(); return; }
   if (cache[key]) { analysis = expand(cache[key]); analysis.fromMemory = true; lastProb = analysis.oppProb; analyzing = false; render(); return; }
   lastKey = key; analyzing = true; analysis = null; render();
-  const opts = { timeMs: g.mode === 's14' ? (g.table ? 1200 : 1800) : (g.table ? 550 : 900), trapMs: 1500 };
+  const opts = { timeMs: g.mode === 's14' ? (g.table ? 1200 : 1800) : (g.table ? 550 : 900), trapMs: 1500, maxSamples: g.mode === 's7' ? 3000 : undefined };
   const id = ++reqId;
   if (worker) worker.postMessage({ id, inp, opts });
   else setTimeout(() => onAnalysis(id, D.analyze(inp, opts)), 10);
