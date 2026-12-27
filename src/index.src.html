@@ -582,9 +582,11 @@ function drawState(best, U) {
     const how = analysis.exact ? 'exato' : analysis.samples ? analysis.samples + ' simulações' : '';
     const le = [...g.log].reverse().find(e => e.who === 'opp');
     const his = le ? (le.k === 'play' ? `Ele: ${nm(le.t)} · ` : le.k === 'pass' ? 'Ele passou · ' : '') : '';
-    const trap = analysis.trap && analysis.trap.chance != null ? ` · <b style="color:#ff8a65">armadilha ${Math.round(analysis.trap.chance * 100)}%</b>` : '';
+    const trap = analysis.trap && analysis.trap.chance != null ? ` · <b style="color:#ff8a65">armad. ${Math.round(analysis.trap.chance * 100)}%</b>` : '';
     const sty = analysis.exploit && analysis.style ? ' · robô: ' + ['', 'pesada', 'carroça'][analysis.style.indexOf(Math.max(...analysis.style))] : '';
-    pr.innerHTML = `${his}Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}${trap}${sty}${analysis.fromMemory ? ' · memória' : ''}</span>`;
+    // com armadilha (mão perdida), "0% · exato" não diz nada: mostra só a armadilha, para caber na linha
+    const meta = trap ? trap.replace(/^ · /, '') : `${Math.round(best.win * 100)}% ${how ? '· ' + how : ''}`;
+    pr.innerHTML = `${his}Jogue <b>${nm(best.tile)}</b> ${sideText(best)} <span class="m">· ${meta}${trap ? '' : sty}${analysis.fromMemory ? ' · memória' : ''}</span>`;
   }
   const winOf = {}; if (analysis && analysis.moves) for (const m of analysis.moves) if (!(m.tile in winOf)) winOf[m.tile] = m;
   const items = mine.map(t => {
