@@ -1197,6 +1197,12 @@ function fitGrid(n, W, H, ar, gap, maxW, labelH) {
 
 // ---------- estado ----------
 let games = load(LS.games, {}), hist = load(LS.hist, []), cache = load(LS.cache, {});
+// limpeza única: partidas gravadas duas vezes (desfazer depois do fim) — mesma mão inicial, fica a mais recente
+if (!load('dom.dedup1', false)) {
+  const seen = new Set();
+  hist = hist.filter(h => { if (!h.rec) return true; const f = h.rec.split(';'), k = f[0] + ';' + f[1] + ';' + f[2]; if (seen.has(k)) return false; seen.add(k); return true; });
+  save(LS.hist, hist); save('dom.dedup1', true);
+}
 let cur = null, g = null, undoStack = {}, analysis = null, pendingSide = null, analyzing = false, lastProb = null;
 let styleState = load('dom.style', null); // estilo do adversário aprendido entre partidas
 const STYLE_NAMES = ['joga bem / sem padrão', 'joga a pedra mais pesada', 'joga carroça primeiro'];
@@ -1727,6 +1733,8 @@ function confirmWorse(t, best, text, playIt) {
 }
 function undo() {
   const s = stacks(cur); if (!s.length) { toast('Nada para desfazer', true); return; }
+  // desfazer depois do fim: tira do histórico o resultado que tinha sido gravado (senão conta duas vezes)
+  if (g && g.saved && g.savedAt) { const i = hist.findIndex(h => h.at === g.savedAt); if (i >= 0) { hist.splice(i, 1); save(LS.hist, hist); } }
   g = JSON.parse(s.pop()); kpFirst = null; persist(); closeModals(); analysis = null; render(); requestAnalysis(); toast('Desfeito');
 }
 // partida em texto curto: modo;quem começou;minhas pedras;jogadas;resultado
@@ -1777,7 +1785,8 @@ function finishGame() {
     g.saved = true;
     try { const ev = D.styleEvidence(D.engineInput(g), 600); if (ev) { styleState = D.styleUpdate(styleState, ev); save('dom.style', styleState); } } catch (e) {}
     const mineMoves = g.log.filter(e => e.k === 'play' && e.who === 'me' && e.best != null);
-    hist.unshift({ mode: g.mode, at: Date.now(), winner: r.winner, how: r.how, follow: mineMoves.filter(e => (e.best >> 1) === e.t).length, mine: mineMoves.length, rec: gameRecord(g) });
+    g.savedAt = Date.now();
+    hist.unshift({ mode: g.mode, at: g.savedAt, winner: r.winner, how: r.how, follow: mineMoves.filter(e => (e.best >> 1) === e.t).length, mine: mineMoves.length, rec: gameRecord(g) });
     hist.forEach((h, i) => { if (i >= 80) delete h.rec; }); // jogadas completas das últimas 80
     if (hist.length > 300) hist.length = 300;
     save(LS.hist, hist); persist();
