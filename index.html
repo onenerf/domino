@@ -703,7 +703,7 @@ function analyze(inp, opts) {
   // escolhe a que deixa mais respostas erradas para ele (respostas que dão vitória/empate para mim)
   if (perfect && res.exact && !opts.noTrap && res.moves.length > 1 && res.moves[0].mean <= 0) {
     const dl = Date.now() + (opts.trapMs || Math.max(600, timeMs));
-    const tr = trapSearch(inp, inp.unknown, res.moves, dl, opts.trapEps || 0.1) || trapRank(inp, inp.unknown, res.moves, dl);
+    const tr = trapSearch(inp, inp.unknown, res.moves, dl, opts.trapEps || 0.05) || trapRank(inp, inp.unknown, res.moves, dl);
     if (tr) res.trap = tr;
   }
   res.ms = Date.now() - t0;

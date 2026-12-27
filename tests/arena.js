@@ -20,6 +20,7 @@ function botMove(style, hand, L, R, r) {
 }
 
 const learn = { state: null };
+const ROBO_ERR = +(process.env.ROBO_ERR || 0.25);
 const SITE_MARGIN = +(process.env.SITE_MARGIN || 15), siteStat = { av: 0, pl: 0 };
 function playGame(mode, seed, bot, timeMs, variant, model) {
   const r = rnd(seed), M = D.MODES[mode];
@@ -42,6 +43,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
   if (/^chance/.test(variant)) opts.chance = +variant.slice(6);
   if (/^rec/.test(variant)) opts.rec = +variant.slice(3);
   if (/^dbl/.test(variant)) opts.dbl0 = +variant.slice(3) / 10;
+  if (/^trap\d/.test(variant)) opts.trapEps = +variant.slice(4) / 100;
   if (/^muitas/.test(variant)) opts.maxSamples = +variant.slice(6) || 3000;
   { const m = variant.match(/^h(\d+)p(\d+)$/); if (m) { opts.hw = +m[1]; opts.hp = +m[2] / 10; } } if (variant === 'base500') opts.timeMs = 500; if (variant === 'vit') { opts.byWin = true; }
   while (g.phase === 'play') {
@@ -54,7 +56,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
       }
       const inp = D.engineInput(g); if (model) inp.model = model;
       if (variant === 'oraculo') { let hm = 0; op.forEach(t => hm |= 1 << t); inp.unknown = hm; inp.oppCount = op.size; inp.boneCount = 0; inp.draw = false; inp.events = []; inp.obs = []; }
-      if (variant === 'aprende' || variant === 'good' || /^eps|^chance|^h\d|^rec|^vit|^dbl|^muitas/.test(variant)) inp.model = D.stylePrior(learn.state);
+      if (variant === 'aprende' || variant === 'good' || /^eps|^chance|^h\d|^rec|^vit|^dbl|^muitas|^trap\d/.test(variant)) inp.model = D.stylePrior(learn.state);
       if (variant === 'sabe') inp.model = { pesada: [0.04, 0.92, 0.04], carroca: [0.04, 0.04, 0.92], aleatorio: [0.92, 0.04, 0.04], motor: [0.92, 0.04, 0.04] }[style];
       const t0 = Date.now(); const res = D.analyze(inp, Object.assign({}, opts, { seed: seed * 1000 + n })); ms += Date.now() - t0; n++;
       const m = res.moves[0].mv;
@@ -63,10 +65,15 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
     } else {
       let m;
       if (g.L < 0 && oD >= 0) m = D.ID[oD][oD] * 2 + 1;
+      else if (style === 'robo' && br() < ROBO_ERR) { // como o robô do site: às vezes joga outra pedra, com preferência por carroça e por me bloquear
+        const mv = D.genMoves(g2.my, g2.L, g2.R);
+        if (mv.length) { const w = mv.map(x => { const en = D.applyEnds(g2.L, g2.R, x); return (D.isDouble(x >> 1) ? 2 : 1) * (D.pc(g.my & (D.NUM[en[0]] | D.NUM[en[1]])) === 0 ? 2 : 1); });
+          let u = br() * w.reduce((a, c) => a + c, 0), i = 0; while (u > w[i]) { u -= w[i]; i++; } m = mv[Math.min(i, mv.length - 1)]; } else m = null;
+      }
       else if (style === 'quase' && br() < 0.1) { // joga perfeito, mas erra (jogada qualquer) 1 em cada 10
         const mv = D.genMoves(g2.my, g2.L, g2.R); m = mv.length ? mv[(br() * mv.length) | 0] : null;
       }
-      else if (style === 'motor' || style === 'quase' || style === 'site') {
+      else if (style === 'motor' || style === 'quase' || style === 'site' || style === 'robo') {
         const mv = D.genMoves(g2.my, g2.L, g2.R);
         if (mv.length) { const inp2 = D.engineInput(g2); const res = D.analyze(inp2, { timeMs, seed: seed * 1000 + 500 + n, noModel: true, noTrap: true }); m = res.moves[0].mv;
           if (style === 'site') { // como o robô do site: joga bem, mas prefere carroça entre as jogadas quase tão boas
@@ -86,7 +93,7 @@ function playGame(mode, seed, bot, timeMs, variant, model) {
       A.play(g2, 'me', m >> 1, m & 1);
     }
   }
-  if (variant === 'aprende') { const ev = D.styleEvidence(D.engineInput(g), 600, seed); learn.state = D.styleUpdate(learn.state, ev); }
+  if (variant === 'aprende' || /^trap\d/.test(variant)) { const ev = D.styleEvidence(D.engineInput(g), 600, seed); learn.state = D.styleUpdate(learn.state, ev); }
   let myP = D.pipsOf(g.my), opP = 0; op.forEach(t => opP += D.PIPS[t]);
   let res;
   if (!g.my) res = 1; else if (!op.size) res = -1; else res = myP < opP ? 1 : myP > opP ? -1 : 0;
