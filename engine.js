@@ -53,7 +53,7 @@ function applyEnds(L, R, mv) {
 const WIN = 100, INF = 1e9;
 // Tabela de transposição em arrays tipados (rápida, sem lixo), compartilhada entre buscas.
 // A chave inclui um número de "mundo" porque cada amostra tem um monte em ordem diferente.
-const TTN = 1 << 19, TTM = TTN - 1;
+const TTN = 1 << 20, TTM = TTN - 1;
 const TT = { k1: new Int32Array(TTN), k2: new Int32Array(TTN), k3: new Int32Array(TTN), v: new Float32Array(TTN), d: new Int8Array(TTN), f: new Int8Array(TTN), b: new Int16Array(TTN) };
 TT.k3.fill(-1);
 let worldId = 0;
@@ -61,7 +61,8 @@ function Solver(bone, draw, coarse) {
   this.bone = bone || []; this.draw = !!draw; this.coarse = !!coarse; this.nodes = 0; this.deadline = Infinity; this.aborted = false; this.cut = false;
   this.world = (worldId = (worldId + 1) & 0xFFFFF) * 64 + (coarse ? 32 : 0);
   this.hw = 7; this.hp = draw ? 1 : 0.5; // com monte, pontos na mão pesam mais (testado: +3,5% no 7 puxando)
-  this.chance = 0; this.bp0 = 0; // chance > 0: monte é um conjunto (máscara em bp) e a compra é sorte (média de 'chance' compras)
+  this.chance = 0; this.bp0 = 0;
+  this.jump = !draw; // sem monte: depois de 3 níveis rasos vai direto até o fim (mesmos valores, 3 a 8x mais rápido) // chance > 0: monte é um conjunto (máscara em bp) e a compra é sorte (média de 'chance' compras)
 }
 // compra com sorte: ninguém sabe a ordem do monte. Média de K compras sorteadas (exata se nenhuma pedra serve)
 Solver.prototype.chanceDraw = function (h0, h1, L, R, ps, bm, depth, o) {
@@ -211,7 +212,7 @@ Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth, o)
 Solver.prototype.root = function (h0, h1, L, R, moves, onlyBest) {
   let last = null, exact = false;
   moves = moves.slice();
-  for (let d = 2; d <= 64; d += 2) {
+  for (let d = this.startD || 2; d <= 64; d = this.jump && d >= 6 && d < 64 ? 64 : d + 2) { // jump: depois de 3 níveis rasos (reserva), vai direto até o fim
     this.cut = false;
     const vals = [], ex = [];
     let alpha = -INF;

@@ -266,7 +266,7 @@ function applyEnds(L, R, mv) {
 const WIN = 100, INF = 1e9;
 // Tabela de transposição em arrays tipados (rápida, sem lixo), compartilhada entre buscas.
 // A chave inclui um número de "mundo" porque cada amostra tem um monte em ordem diferente.
-const TTN = 1 << 19, TTM = TTN - 1;
+const TTN = 1 << 20, TTM = TTN - 1;
 const TT = { k1: new Int32Array(TTN), k2: new Int32Array(TTN), k3: new Int32Array(TTN), v: new Float32Array(TTN), d: new Int8Array(TTN), f: new Int8Array(TTN), b: new Int16Array(TTN) };
 TT.k3.fill(-1);
 let worldId = 0;
@@ -274,7 +274,8 @@ function Solver(bone, draw, coarse) {
   this.bone = bone || []; this.draw = !!draw; this.coarse = !!coarse; this.nodes = 0; this.deadline = Infinity; this.aborted = false; this.cut = false;
   this.world = (worldId = (worldId + 1) & 0xFFFFF) * 64 + (coarse ? 32 : 0);
   this.hw = 7; this.hp = draw ? 1 : 0.5; // com monte, pontos na mão pesam mais (testado: +3,5% no 7 puxando)
-  this.chance = 0; this.bp0 = 0; // chance > 0: monte é um conjunto (máscara em bp) e a compra é sorte (média de 'chance' compras)
+  this.chance = 0; this.bp0 = 0;
+  this.jump = !draw; // sem monte: depois de 3 níveis rasos vai direto até o fim (mesmos valores, 3 a 8x mais rápido) // chance > 0: monte é um conjunto (máscara em bp) e a compra é sorte (média de 'chance' compras)
 }
 // compra com sorte: ninguém sabe a ordem do monte. Média de K compras sorteadas (exata se nenhuma pedra serve)
 Solver.prototype.chanceDraw = function (h0, h1, L, R, ps, bm, depth, o) {
@@ -424,7 +425,7 @@ Solver.prototype.search = function (h0, h1, L, R, ps, bp, alpha, beta, depth, o)
 Solver.prototype.root = function (h0, h1, L, R, moves, onlyBest) {
   let last = null, exact = false;
   moves = moves.slice();
-  for (let d = 2; d <= 64; d += 2) {
+  for (let d = this.startD || 2; d <= 64; d = this.jump && d >= 6 && d < 64 ? 64 : d + 2) { // jump: depois de 3 níveis rasos (reserva), vai direto até o fim
     this.cut = false;
     const vals = [], ex = [];
     let alpha = -INF;
@@ -1227,15 +1228,22 @@ function newGame(mode) { kpFirst = null; addOrder = []; snapshot(); g = D.newGam
 function goHome() { closeModals(); persist(); renderHome(); show('home'); }
 
 // ---------- análise (Web Worker) ----------
-let worker = null, reqId = 0;
-try {
-  const src = document.getElementById('eng').textContent + '\n;self.onmessage=function(e){var d=e.data;var r=self.Domino.analyze(d.inp,d.opts);self.postMessage({id:d.id,r:r});};';
-  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-  worker.onmessage = e => onAnalysis(e.data.id, e.data.r);
-} catch (e) { worker = null; }
+let worker = null, reqId = 0, refining = null; // refining: {id, inp, level} enquanto refina um cálculo não exato
+function makeWorker() {
+  try {
+    const src = document.getElementById('eng').textContent + '\n;self.onmessage=function(e){var d=e.data;var r=self.Domino.analyze(d.inp,d.opts);self.postMessage({id:d.id,r:r});};';
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    worker.onmessage = e => onAnalysis(e.data.id, e.data.r);
+  } catch (e) { worker = null; }
+}
+makeWorker();
+// informação perfeita sem resposta exata: continua calculando (mais tempo) e troca a sugestão quando ficar exata
+const REFINE_MS = [5000, 12000];
+function stopRefine() { if (refining) { refining = null; if (worker) { worker.terminate(); makeWorker(); } } }
 function keyOf(inp) { return cur + '|' + [inp.my, inp.unknown, inp.oppCount, inp.boneCount, inp.L, inp.R, inp.events.map(e => e.m + ':' + e.d).join(';'), inp.only || 0].join(','); }
 let lastKey = null;
 function requestAnalysis() {
+  stopRefine();
   if (!g || g.phase !== 'play' || g.turn !== 'me') { analyzing = false; reqId++; return; }
   const inp = D.engineInput(g); inp.model = D.stylePrior(styleState);
   const key = keyOf(inp) + '|' + inp.model.map(x => x.toFixed(1)).join('/');
@@ -1251,13 +1259,23 @@ function compact(r) { return { m: r.moves.map(x => [x.mv, +x.mean.toFixed(2), +x
 function expand(c) { return { moves: c.m.map(([mv, mean, win, bd]) => ({ mv, tile: mv >> 1, side: mv & 1, mean, win, bound: !!bd })), exact: !!c.e, samples: c.s, oppProb: c.p, trap: c.t || null }; }
 function onAnalysis(id, r) {
   if (id !== reqId) return;
+  const prevTile = analysis && analysis.moves && analysis.moves[0] ? analysis.moves[0].tile : null;
   analyzing = false; analysis = r; if (r.oppProb && r.samples) lastProb = r.oppProb;
-  if (lastKey && r.moves.length) {
+  const perfectInfo = r.samples === 1 && !r.exact && r.moves.length > 1;
+  const lvl = refining && refining.id === id ? refining.level + 1 : 0;
+  if (perfectInfo && worker && lvl < REFINE_MS.length) {
+    const inp = refining && refining.id === id ? refining.inp : D.engineInput(g); if (!inp.model) inp.model = D.stylePrior(styleState);
+    refining = { id, inp, level: lvl }; r.refining = true;
+    worker.postMessage({ id, inp, opts: { timeMs: REFINE_MS[lvl], trapMs: 3000 } });
+  } else if (refining && refining.id === id) refining = null;
+  if (lastKey && r.moves.length && (r.exact || !perfectInfo)) {
     cache[lastKey] = compact(r);
     const ks = Object.keys(cache); if (ks.length > 600) for (const k of ks.slice(0, ks.length - 600)) delete cache[k];
     save(LS.cache, cache);
   }
-  if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {}
+  const changed = lvl > 0 && r.moves[0] && r.moves[0].tile !== prevTile;
+  if (changed) toast('Sugestão mudou: cálculo exato');
+  if ((lvl === 0 || changed) && navigator.vibrate) try { navigator.vibrate(changed ? [30, 60, 30] : 25); } catch (e) {}
   render();
 }
 
@@ -1532,7 +1550,7 @@ function drawState(best, U) {
   }
   if (analyzing || !analysis) pr.innerHTML = `<span class="spin"></span>Calculando a melhor jogada…`;
   else if (best) {
-    const how = analysis.exact ? 'exato' : analysis.samples > 1 ? analysis.samples + ' simulações' : analysis.samples ? 'aprox.' : '';
+    const how = analysis.exact ? 'exato' : analysis.samples > 1 ? analysis.samples + ' simulações' : analysis.refining ? '<span class="spin"></span>conferindo' : analysis.samples ? 'aprox.' : '';
     const le = [...g.log].reverse().find(e => e.who === 'opp');
     const his = le ? (le.k === 'play' ? `Ele: ${nm(le.t)} · ` : le.k === 'pass' ? 'Ele passou · ' : '') : '';
     const trap = analysis.trap && analysis.trap.chance != null ? ` · <b style="color:#ff8a65">armad. ${Math.round(analysis.trap.chance * 100)}%</b>` : '';
