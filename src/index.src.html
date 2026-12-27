@@ -109,6 +109,7 @@ button.gold{background:var(--gold);color:#222;font-weight:700;border-color:trans
 #actions:empty{display:none}
 #actions button{flex:1;min-height:44px;font-weight:600}
 @media (max-height:340px){#actions button{min-height:32px}.bar button{min-height:30px;min-width:34px}.ttl small{display:none}#prompt{padding:3px 8px;margin-top:2px}}
+@media (max-height:250px){#actions button{min-height:28px;padding:2px 8px}.bar button{min-height:26px;min-width:30px;padding:2px 6px}#prompt{padding:2px 8px;font-size:13px}#prompt b{font-size:14px}#chain{padding:1px 6px}#board{margin-top:1px;min-height:24px}#recent{margin-top:1px}}
 #btnMic.rec{background:#e53935;animation:rec 1s ease-out infinite}
 @keyframes rec{0%{box-shadow:0 0 0 0 rgba(229,57,53,.7)}100%{box-shadow:0 0 0 12px rgba(229,57,53,0)}}
 .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px;margin-right:5px}
@@ -343,7 +344,8 @@ function draw() {
   // mesa: uma faixa (tela pequena) ou várias linhas (tela grande)
   const H = window.innerHeight, big = H > 640;
   const board = $('#board'); board.classList.toggle('wrap', big);
-  const n = g.chain.length, tw = big ? (n > 20 ? 40 : n > 12 ? 48 : 56) : 42;
+  // tela baixa (tela dividida): mesa menor, para sobrar espaço para as pedras
+  const n = g.chain.length, tw = big ? (n > 20 ? 40 : n > 12 ? 48 : 56) : H < 300 ? 28 : H < 400 ? 34 : 42;
   const lp = [...g.log].reverse().find(e => e.k === 'play');
   const lastIdx = !lp ? -1 : (lp.side === 0 ? 0 : n - 1);
   $('#chain').innerHTML = n ? g.chain.map(([a, b], i) => { const sv = a === b ? tileSVG(a, b, true, tw / 2) : tileSVG(a, b, false, tw); return i === lastIdx ? `<span class="last ${lp.who}">${sv}</span>` : sv; }).join('') : `<span class="sub" style="padding:0 6px">mesa vazia</span>`;
@@ -373,8 +375,11 @@ function fillPanel(items, vertical, opts) {
   opts = opts || {};
   const p = $('#panel'); p.innerHTML = '';
   if (!items.length) { if (opts.empty) p.innerHTML = `<div class="sub" style="text-align:center">${opts.empty}</div>`; p.style.gridTemplateColumns = ''; return; }
-  const W = p.clientWidth - 4, Hh = p.clientHeight - 12, gap = vertical ? 8 : 6, lab = opts.labels ? 14 : 0;
-  const f = fitGrid(items.length, W, Hh, vertical ? 2 : 0.5, gap, vertical ? (opts.maxW || 64) : (opts.maxW || 110), lab);
+  const W = p.clientWidth - 4, Hh = p.clientHeight - 12, gap = vertical ? 8 : 6;
+  let lab = opts.labels ? 14 : 0;
+  const fit = l => fitGrid(items.length, W, Hh, vertical ? 2 : 0.5, gap, vertical ? (opts.maxW || 64) : (opts.maxW || 110), l);
+  let f = fit(lab);
+  if (lab && f.w < 40) { const f2 = fit(0); if (f2.w > f.w || f.w < 30) { f = f2; lab = 0; } } // pedra estreita: rótulo não cabe (a sugestão já tem contorno dourado) // sem espaço: tira os rótulos (%) e aumenta as pedras
   p.style.gridTemplateColumns = `repeat(${f.cols}, ${f.w}px)`; p.style.gap = gap + 'px';
   for (const it of items) {
     const b = document.createElement('button'); b.className = 'tb ' + (it.cls || '');
@@ -579,7 +584,7 @@ function drawState(best, U) {
   }
   if (analyzing || !analysis) pr.innerHTML = `<span class="spin"></span>Calculando a melhor jogada…`;
   else if (best) {
-    const how = analysis.exact ? 'exato' : analysis.samples ? analysis.samples + ' simulações' : '';
+    const how = analysis.exact ? 'exato' : analysis.samples > 1 ? analysis.samples + ' simulações' : analysis.samples ? 'aprox.' : '';
     const le = [...g.log].reverse().find(e => e.who === 'opp');
     const his = le ? (le.k === 'play' ? `Ele: ${nm(le.t)} · ` : le.k === 'pass' ? 'Ele passou · ' : '') : '';
     const trap = analysis.trap && analysis.trap.chance != null ? ` · <b style="color:#ff8a65">armad. ${Math.round(analysis.trap.chance * 100)}%</b>` : '';
